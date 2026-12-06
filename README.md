@@ -1,3 +1,51 @@
+# freetoon-lvgl - custom edition (Belgium / Engie "boxx")
+
+> **Cette branche `custom` est une adaptation de [ToonzDev/freetoon-lvgl](https://github.com/ToonzDev/freetoon-lvgl)
+> pour le marché belge : les anciens "boxx" d'Engie (Toon) avec prise en charge des
+> capteurs solaires, une interface en français et des adaptations personnelles.**
+> Elle suit le projet du mainteneur : `main` est un miroir exact de ToonzDev/main, `custom`
+> porte les ajouts ci-dessous (un commit par adaptation, rebasés à chaque nouvelle version),
+> `builds` contient les binaires compilés pour Toon 2 avec leur sha256.
+
+This branch is an adaptation of ToonzDev/freetoon-lvgl for the Belgian market (the former
+Engie "boxx" Toon units), with solar sensor support and a French UI. All credit for the
+underlying project goes to its authors; the original README follows unchanged.
+
+**What this edition adds** (list kept up to date as changes are made):
+
+- **French UI** (`language=2` in `toonui.cfg`, or Settings > Display): all strings in
+  `src/i18n_fr.c`, accented fonts, French dates and weather. `tools/i18n_fr_check.py`
+  reports strings missing in French after each upstream release.
+- **Native solar production**: since 1.0.12 upstream reads `powerProduction` from the Toon's
+  own `happ_pwrusage` service when a meter adapter reports a "solar" usage. This edition also
+  accepts it while the meter adapter is the energy source (the Engie boxx case, where no
+  "solar" usage is reported), so the Solar tile and the Energy screens keep working.
+- **VNC helper** (`toonvnc.sh`): shows an arrow cursor in the viewer.
+
+Merged upstream (no longer custom): the solar history chart on the `elec_solar_*` loggers
+(1.0.12); the precise detection of the patched multitouch x11vnc in `toonvnc.sh` (1.0.24).
+
+Not supported / by design: no upstream pull requests; changes are kept small and isolated so
+that each upstream release can be merged with few conflicts.
+
+**Based on:** ToonzDev **1.0.31** (main 333cb3e).
+
+**Installing a custom build** (freetoon-lvgl must already be installed, see *Install* below;
+only the UI binary `/mnt/data/toonui` is replaced):
+
+1. Take the binary and its `.sha256` from the `builds` branch and check the hash.
+2. On the Toon, back up the current files:
+   `cp /mnt/data/toonui /mnt/data/toonui.bak && cp /mnt/data/toonui.cfg /mnt/data/toonui.cfg.bak`
+3. Copy the new binary to `/mnt/data/toonui.new`, `chmod 755` it, check the hash again on the
+   Toon, then `mv /mnt/data/toonui.new /mnt/data/toonui && kill $(pidof toonui)`
+   (init restarts the UI).
+4. Rollback: put `toonui.bak` back the same way.
+
+> Unofficial project, not affiliated with Engie, Eneco or Quby. Use at your own risk. The
+> device's stock software remains their property and is not distributed here.
+
+---
+
 # FreeToon
 
 A new, open screen for the **Eneco Toon 1 and Toon 2** thermostats.
