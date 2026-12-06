@@ -118,7 +118,8 @@ static void on_dim_thin_font_change(lv_event_t * e) {
  * them, so a change restarts the UI (as after a Marketplace update) instead
  * of leaving half the screens in the old language. */
 static void on_language_change(lv_event_t * e) {
-    int lang = lv_dropdown_get_selected(lv_event_get_target(e)) == 1 ? LANG_EN : LANG_NL;
+    int sel = (int)lv_dropdown_get_selected(lv_event_get_target(e));   /* custom edition: + Francais */
+    int lang = sel == 1 ? LANG_EN : sel == 2 ? LANG_FR : LANG_NL;
     if (lang == settings.language) return;
     settings.language = lang;
     settings_save();
@@ -566,11 +567,11 @@ void open_display_modal(lv_event_t * e) {
     y += 82;
 
     /* Language: both names in both languages, so it can always be found back */
-    r = panel_row(p, y, "Taal / Language", NULL);
+    r = panel_row(p, y, "Taal / Language / Langue", NULL);
     {
         lv_obj_t * dd = lv_dropdown_create(r);
-        lv_dropdown_set_options(dd, "Nederlands\nEnglish");
-        lv_dropdown_set_selected(dd, settings.language == LANG_EN ? 1 : 0);
+        lv_dropdown_set_options(dd, "Nederlands\nEnglish\nFran\xc3\xa7" "ais");
+        lv_dropdown_set_selected(dd, settings.language == LANG_EN ? 1 : settings.language == LANG_FR ? 2 : 0);
         lv_obj_set_width(dd, SX(240));
         lv_obj_align(dd, LV_ALIGN_RIGHT_MID, SX(-12), 0);
         lv_obj_add_event_cb(dd, on_language_change, LV_EVENT_VALUE_CHANGED, NULL);
@@ -677,6 +678,7 @@ void open_display_modal(lv_event_t * e) {
     r = panel_row(p, y, tr("Balken: verticaal (klassieke Toon-stijl)", "Bars: vertical (classic Toon style)"), NULL);
     row_switch(r, settings.dim_bars_vertical, on_dim_bars_vertical_change);
     y += 82;
+
 
     /* Home theme — classic Toon (stock) light tile-carousel vs freetoon dark
        dashboard. Takes effect on the next return-to-home / restart. */

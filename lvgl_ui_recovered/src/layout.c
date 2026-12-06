@@ -473,7 +473,7 @@ const char * layout_type_name(int type) {
         case LT_NEWS_SUMMARY:return tr("Nieuws (overzicht)", "News (summary)");
         case LT_CALENDAR:    return tr("Agenda", "Calendar");
         case LT_ENERGY:      return tr("Energie", "Energy");
-        case LT_WATER:       return "Water";
+        case LT_WATER:       return tr("Water", "Water");
         case LT_VENT:        return tr("Ventilatie", "Ventilation");
         case LT_FAMILY:      return tr("Familie", "Family");
         case LT_WASTE:       return tr("Afval", "Waste");
@@ -489,7 +489,7 @@ const char * layout_type_name(int type) {
         case LT_WIFIQR:      return "WiFi QR";
         case LT_WEATHER_NOW: return tr("Weer nu", "Weather now");
         case LT_RADAR:       return "Radar";
-        case LT_CAMERA:      return "Camera";
+        case LT_CAMERA:      return tr("Camera", "Camera");
         case LT_PINNED:      return tr("Vastgepind", "Pinned");
         default:             return "?";
     }
@@ -599,7 +599,7 @@ const char * dim_block_name(int id) {
         case DB_FAMILY:   return tr("Familie", "Family");
         case DB_VENT:     return tr("Ventilatie", "Ventilation");
         case DB_ENERGY:   return tr("Stroom", "Power");
-        case DB_GAS:      return "Gas";
+        case DB_GAS:      return tr("Gas", "Gas");
         case DB_CLOCK:    return tr("Klok", "Clock");
         case DB_DATE:     return tr("Datum", "Date");
         case DB_AGENDA:   return tr("Agenda", "Calendar");

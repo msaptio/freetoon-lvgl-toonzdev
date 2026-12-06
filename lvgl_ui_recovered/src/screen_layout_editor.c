@@ -1111,7 +1111,7 @@ static lv_obj_t * tb_btn(lv_obj_t * bar, int min_w, const char * txt,
     lv_label_set_text(l, txt);
 #ifdef TOON1
     /* Ten buttons and Opslaan on 800 px: a smaller label keeps them on one row. */
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(l, &lv_font_ft_12, 0);
 #endif
     lv_obj_center(l);
     return b;

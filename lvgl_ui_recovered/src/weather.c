@@ -178,7 +178,9 @@ static int js_str(const char * begin, const char * end, const char * key,
  * (icons.c) knows both sets. The UI restarts on a language change, so doing
  * this once at parse time is enough. */
 static void wind_dir_localise(char * dir) {
-    int en = settings.language == LANG_EN;
+    /* custom edition: French uses the N/E/S/W letters too (the angle table in
+     * icons.c knows NL and EN only; a French O for ouest would read as oost). */
+    int en = settings.language == LANG_EN || settings.language == LANG_FR;
     for (; dir && *dir; dir++) {
         if (en)  { if (*dir == 'O') *dir = 'E'; else if (*dir == 'Z') *dir = 'S'; }
         else     { if (*dir == 'E') *dir = 'O'; else if (*dir == 'S') *dir = 'Z'; }
@@ -252,8 +254,8 @@ static const char * br_desc(const char * icon) {
     char l = (icon && icon[0]) ? icon[0] : 'c';
     for (size_t i = 0; i < sizeof(BR_COND)/sizeof(BR_COND[0]); i++)
         if (BR_COND[i].letter == l)
-            return settings.language ? BR_COND[i].en : BR_COND[i].nl;
-    return settings.language ? "Cloudy" : "Bewolkt";
+            return tr(BR_COND[i].nl, BR_COND[i].en);   /* FR via i18n_fr.c */
+    return tr("Bewolkt", "Cloudy");
 }
 
 /* p at '{' or '[': returns the char after the matching close (strings skipped),
