@@ -152,7 +152,7 @@ APP_SRC       := $(ENTRY) $(GLIBC_SRC) boxtalk.c ui_stack.c screen_home.c screen
                  stats.c hist.c hist_eneco.c hist_store.c hist_shadow.c airhist.c degday.c daytemp.c stats_degday.c nightuse.c stats_night.c month_report.c month_note.c preset_temps.c homewizard.c p1esphome.c energy_rrd.c energy.c meteradapter.c domoticz.c hue.c weather.c buienradar_rain.c otgw.c otgw_api.c http.c bgjob.c fetchcache.c inbox.c rrd_push.c rrd_repair.c energy_check.c templogger.c toonui_good.c \
                  wastecollection.c waste_kinds.c ventilation.c homeassistant.c ha_mqtt.c efanlamp.c monocypher.c sha2.c \
                  notify.c healthcheck.c pwa_server.c stock_api.c canonical_state.c packages.c mqtt_client.c \
-                 schedule.c icons.c backlight.c settings.c bootpick.c update_check.c app_updates.c telegram.c \
+                 schedule.c icons.c backlight.c settings.c i18n_fr.c bootpick.c update_check.c app_updates.c telegram.c \
                  tile_slots.c tile_app.c tile_preview.c ui_tile_add.c tile_rot.c tile_ext.c client_link.c news.c doorbell.c calendar.c layout.c layout_content.c layout_pick.c page_examples.c ui_page_examples.c \
                  toon1_touch.c toon2_touch.c touch_tap.c pin_modal.c update_modal.c update_view.c video.c ui_cmd.c anim_overlay.c anim_seasonal.c clock_studio.c energy_prices.c screen_prices.c \
                  ble_decode.c ble_events.c blesens.c screen_ble.c loopstat.c \
@@ -166,7 +166,8 @@ APP_SRC       := $(ENTRY) $(GLIBC_SRC) boxtalk.c ui_stack.c screen_home.c screen
                  lv_font_os_light_30.c lv_font_os_light_40.c lv_font_os_light_50.c lv_font_os_light_90.c \
                  lv_font_os_reg_13.c lv_font_os_reg_14.c lv_font_os_reg_15.c \
                  lv_font_os_reg_16.c lv_font_os_reg_18.c lv_font_os_reg_20.c \
-                 lv_font_os_reg_24.c lv_font_os_reg_30.c lv_font_os_semi_28.c
+                 lv_font_os_reg_24.c lv_font_os_reg_30.c lv_font_os_semi_28.c \
+                 lv_font_ft_12.c lv_font_ft_14.c lv_font_ft_18.c lv_font_ft_20.c lv_font_ft_22.c lv_font_ft_24.c lv_font_ft_28.c lv_font_ft_36.c lv_font_ft_48.c
 # Layout checker: simulator only (SIM_CHECK=1 toonui-sim all <dir>)
 ifneq (,$(filter sim sim1,$(TARGET)))
 APP_SRC += ui_check.c

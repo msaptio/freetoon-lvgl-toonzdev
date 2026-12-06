@@ -98,8 +98,9 @@ static void on_dim_thin_font_change(lv_event_t * e) {
 /* Taal / Language. Most screens are built once and kept, with their texts in
  * them, so a change restarts the UI (as after a Marketplace update) instead
  * of leaving half the screens in the old language. */
-static void on_language_mode(lv_event_t * e) {          /* the mode selector: 0 = English, 1 = Nederlands */
-    int lang = ui_form_modes_get(lv_event_get_target(e)) == 0 ? LANG_EN : LANG_NL;
+static void on_language_mode(lv_event_t * e) {          /* 0 = English, 1 = Nederlands, 2 = Francais (custom) */
+    int sel = ui_form_modes_get(lv_event_get_target(e));
+    int lang = sel == 0 ? LANG_EN : sel == 2 ? LANG_FR : LANG_NL;
     if (lang == settings.language) return;
     settings.language = lang;
     settings_save();
@@ -698,8 +699,9 @@ static void disp_page_look(lv_obj_t * pg, int W) {
                    settings.dim_theme, on_dim_theme_change, NULL, 0);
     ui_form_group_end(&gk);
     ui_form_t gt = ui_form_group_begin(&f, 1, tr("TAAL", "LANGUAGE"));
-    static const char * const lang_names[2] = { "English", "Nederlands" };
-    ui_form_choice(&gt, 1, "Taal / Language", lang_names, 2, settings.language == LANG_EN ? 0 : 1, on_language_mode, NULL);
+    static const char * const lang_names[3] = { "English", "Nederlands", "Fran\xc3\xa7" "ais" };
+    ui_form_choice(&gt, 1, "Taal / Language / Langue", lang_names, 3,
+                   settings.language == LANG_EN ? 0 : settings.language == LANG_FR ? 2 : 1, on_language_mode, NULL);
     ui_form_group_end(&gt);
     ui_form_cols(&f, 1);
     ui_form_t gc = ui_form_group_begin(&f, 1, tr("KLEUR TEMPERATUUR", "TEMPERATURE COLOUR"));

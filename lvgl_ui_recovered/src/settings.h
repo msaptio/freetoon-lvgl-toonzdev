@@ -24,7 +24,7 @@ typedef struct {
     int show_dim_bars;        /* 0/1 — usage bars (energy now / gas hourly) flanking the dim clock */
     int show_dim_metrics;     /* 0/1 — TVOC/eCO2/CH-pressure row on the dim screen */
     int reserved_dim_custom_enabled; /* was dim_custom_enabled; kept so the fields after it do not move (plugin ABI) */
-    int language;             /* 0=NL, 1=EN */
+    int language;             /* 0=NL, 1=EN, 2=FR (lang_t) */
     int reserved_dim_bars_swap; /* was dim_bars_swap; kept so the fields after it do not move (plugin ABI) */
     int dim_bars_vertical;    /* 0 = horizontal (default); 1 = vertical segmented (classic Toon style) */
     /* (dim_elec_max_kwh lives at the END of this struct — see there.) */
