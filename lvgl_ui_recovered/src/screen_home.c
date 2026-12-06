@@ -477,9 +477,9 @@ static const lv_font_t * th_unit_font(const lv_font_t * f);
 static int th_digit_h(const lv_font_t * f);
 static const lv_font_t * th_unit_font(const lv_font_t * f) {
     static const lv_font_t * const cand[] = {
-        &lv_font_montserrat_72_unit, &lv_font_montserrat_56_unit, &lv_font_montserrat_48, &lv_font_montserrat_36,
-        &lv_font_montserrat_28, &lv_font_montserrat_24, &lv_font_montserrat_22, &lv_font_montserrat_20,
-        &lv_font_montserrat_18, &lv_font_montserrat_14, &lv_font_montserrat_12,
+        &lv_font_montserrat_72_unit, &lv_font_montserrat_56_unit, &lv_font_ft_48, &lv_font_ft_36,
+        &lv_font_ft_28, &lv_font_ft_24, &lv_font_ft_22, &lv_font_ft_20,
+        &lv_font_ft_18, &lv_font_ft_14, &lv_font_ft_12,
     };
     const int target = th_digit_h(f) * 68 / 100;
     const lv_font_t * best = cand[0];
@@ -5040,8 +5040,8 @@ lv_obj_t * screen_home_create(void) {
      * them on a 4x4 tile): the largest size that fits "naar 28.8°C" there */
     {
         static const lv_font_t * const sp_sizes[] = {
-            &lv_font_montserrat_36, &lv_font_montserrat_28, &lv_font_montserrat_24, &lv_font_montserrat_22,
-            &lv_font_montserrat_20, &lv_font_montserrat_18, &lv_font_montserrat_14, &lv_font_montserrat_12,
+            &lv_font_ft_36, &lv_font_ft_28, &lv_font_ft_24, &lv_font_ft_22,
+            &lv_font_ft_20, &lv_font_ft_18, &lv_font_ft_14, &lv_font_ft_12,
         };
         int room = th_w - 2 * (th_is_compact ? 6 : 10) - 2 * (th_inset + btn_sz_w) - 12;
         const char * widest = th_tiny ? "28.8°" : tr("naar 28.8°", "to 28.8°");

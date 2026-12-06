@@ -14,15 +14,15 @@
 /* Montserrat sizes that are compiled in, biggest first. Real pixel sizes
  * (not design sizes): a block is laid out in the pixels it was given. */
 static const lv_font_t * wxb_font(int px) {
-    if (px >= 48) return &lv_font_montserrat_48;
-    if (px >= 36) return &lv_font_montserrat_36;
-    if (px >= 28) return &lv_font_montserrat_28;
-    if (px >= 24) return &lv_font_montserrat_24;
-    if (px >= 22) return &lv_font_montserrat_22;
-    if (px >= 20) return &lv_font_montserrat_20;
-    if (px >= 18) return &lv_font_montserrat_18;
-    if (px >= 14) return &lv_font_montserrat_14;
-    return &lv_font_montserrat_12;
+    if (px >= 48) return &lv_font_ft_48;
+    if (px >= 36) return &lv_font_ft_36;
+    if (px >= 28) return &lv_font_ft_28;
+    if (px >= 24) return &lv_font_ft_24;
+    if (px >= 22) return &lv_font_ft_22;
+    if (px >= 20) return &lv_font_ft_20;
+    if (px >= 18) return &lv_font_ft_18;
+    if (px >= 14) return &lv_font_ft_14;
+    return &lv_font_ft_12;
 }
 static int lh(const lv_font_t * f) { return lv_font_get_line_height(f); }
 static int tw(const char * s, const lv_font_t * f) {

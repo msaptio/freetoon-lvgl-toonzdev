@@ -215,7 +215,7 @@ static void en_make_bar(lv_obj_t * parent, int w, int y, uint32_t color,
 
     *lbl = lv_label_create(parent);
     ui_obj_set_style_text_color(*lbl, lv_color_hex(color), 0);
-    ui_obj_set_style_text_font(*lbl, &lv_font_montserrat_18, 0);
+    ui_obj_set_style_text_font(*lbl, &lv_font_ft_18, 0);
     lv_label_set_recolor(*lbl, true);        /* grey bar name before the value */
     ui_label_set_text(*lbl, "");
     ui_obj_align(*lbl, LV_ALIGN_TOP_LEFT, 4, y + 13);
@@ -275,13 +275,13 @@ static void en_vbar_geom(int bw, int bh, int top_pad, en_vbar_geom_t * g) {
      * width and about a sixth of its height. A 1-col block shows the value
      * with the unit on a line below; a wider block shows "value unit". */
     static const lv_font_t * const vfonts[] = {
-        &lv_font_montserrat_48, &lv_font_montserrat_36, &lv_font_montserrat_28,
-        &lv_font_montserrat_24, &lv_font_montserrat_22, &lv_font_montserrat_20,
-        &lv_font_montserrat_18, &lv_font_montserrat_14, &lv_font_montserrat_12,
+        &lv_font_ft_48, &lv_font_ft_36, &lv_font_ft_28,
+        &lv_font_ft_24, &lv_font_ft_22, &lv_font_ft_20,
+        &lv_font_ft_18, &lv_font_ft_14, &lv_font_ft_12,
     };
     static const lv_font_t * const ufonts[] = {
-        &lv_font_montserrat_24, &lv_font_montserrat_22, &lv_font_montserrat_20,
-        &lv_font_montserrat_18, &lv_font_montserrat_14, &lv_font_montserrat_12,
+        &lv_font_ft_24, &lv_font_ft_22, &lv_font_ft_20,
+        &lv_font_ft_18, &lv_font_ft_14, &lv_font_ft_12,
     };
     const int NV = (int)(sizeof vfonts / sizeof vfonts[0]);
     const int NU = (int)(sizeof ufonts / sizeof ufonts[0]);
