@@ -459,17 +459,12 @@ static int dim_agenda_w = 0, dim_agenda_h = 0, dim_agenda_row_h = 20;
 
 /* "vr 11 dec": the header above the events of one day */
 static void dim_agenda_day_title(const char * ymd, char * out, size_t osz) {
-    static const char * const wd_nl[] = {"zo","ma","di","wo","do","vr","za"};
-    static const char * const wd_en[] = {"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
-    static const char * const mo_nl[] = {"jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"};
-    static const char * const mo_en[] = {"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};
     int y, m, d;
     if (sscanf(ymd, "%d-%d-%d", &y, &m, &d) != 3 || m < 1 || m > 12) { snprintf(out, osz, "%s", ymd); return; }
     struct tm tm = {0};
     tm.tm_year = y - 1900; tm.tm_mon = m - 1; tm.tm_mday = d; tm.tm_hour = 12;
     mktime(&tm);
-    int en = settings.language == LANG_EN;
-    snprintf(out, osz, "%s %d %s", (en ? wd_en : wd_nl)[tm.tm_wday % 7], d, (en ? mo_en : mo_nl)[m - 1]);
+    snprintf(out, osz, "%s %d %s", i18n_day_short(tm.tm_wday % 7), d, i18n_month_short(m - 1));   /* NL/EN as before, FR too */
 }
 
 /* move / size a label only when it changes (LVGL redraws on every set) */

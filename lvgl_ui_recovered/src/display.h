@@ -110,6 +110,9 @@ static inline const lv_font_t * disp_font_tnum(const lv_font_t * f) {
     if (f == &lv_font_montserrat_12) return &lv_font_montserrat_12_tnum;
     if (f == &lv_font_montserrat_16) return &lv_font_montserrat_16_tnum;
     if (f == &lv_font_montserrat_18) return &lv_font_montserrat_18_tnum;
+    /* custom edition: SF() hands out the accented lv_font_ft_* twins */
+    if (f == &lv_font_ft_12) return &lv_font_montserrat_12_tnum;
+    if (f == &lv_font_ft_18) return &lv_font_montserrat_18_tnum;
     return f;
 }
 LV_FONT_DECLARE(lv_font_montserrat_72_unit)
