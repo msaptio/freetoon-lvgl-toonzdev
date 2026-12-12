@@ -267,7 +267,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   <section class="card bar radar" id="t-radar" data-lt="15" style="--bc:#5a9bd3">
     <h2 data-t="radar">Buienradar</h2>
     <img id="radar" alt="">
-    <div class="sub hidden" id="radar-none"></div>
+    <div class="sub hidden" id="radar-none" data-t="nodata"></div>
   </section>
 
   <section class="card wx" id="t-wx" data-lt="2">
@@ -291,49 +291,50 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 (function () {
 "use strict";
 var S = {};                 /* latest /api/state frame */
-var lang = 0;               /* 0 = NL, 1 = EN (Toon setting) */
+var lang = 0;               /* 0 = NL, 1 = EN, 2 = FR (Toon setting) */
+function L(nl, en, fr) { return lang === 2 ? fr : lang ? en : nl; }
 var $ = function (id) { return document.getElementById(id); };
 
 var T = {
-  room:["Binnen","Indoor"], setp:["Ingesteld","Set to"],
-  p0:["Comfort","Comfort"], p1:["Thuis","Home"], p2:["Slapen","Sleep"], p3:["Weg","Away"],
-  mprog:["Programma","Schedule"], mman:["Handmatig","Manual"],
-  energy:["Energie","Energy"], waste:["Afval","Waste"], cal:["Agenda","Calendar"],
-  vent:["Ventilatie","Ventilation"], vlow:["Laag","Low"], vhigh:["Hoog","High"],
-  vauto:["Auto","Auto"], vtimer:["Timer","Timer"], water:["Water","Water"],
-  fam:["Familie","Family"], curtain:["Gordijn","Curtain"], copen:["Open","Open"],
-  cstop:["Stop","Stop"], cclose:["Dicht","Close"], inbox:["Berichten","Messages"],
-  radar:["Buienradar","Rain radar"], lights:["Lampen","Lights"], nodata:["geen gegevens","no data"],
-  on:["aan","on"], off:["uit","off"],
-  live:["verbonden","connected"], offline:["geen verbinding","disconnected"],
-  noToon:["De Toon meldt geen verbinding met de thermostaat.","The Toon reports no connection to the thermostat."],
-  lost:["Verbinding met de Toon verbroken — opnieuw verbinden…","Lost the connection to the Toon — reconnecting…"],
-  fail:["Opdracht niet gelukt","Command failed"],
-  hvacoff:["Verwarming staat uit in ReToon","Heating is off in ReToon"],
-  hvacon:["Verwarming aanzetten","Switch heating on"],
-  hvacask:["Verwarming aanzetten? ReToon regelt de verwarming, en die staat nu uit: de ketel krijgt geen warmtevraag, alleen de vorstbeveiliging werkt.","Switch the heating on? ReToon controls the heating, and it is off now: the boiler gets no heat request, only the frost protection works."],
-  burner:["brander aan","burner on"], dhw:["warm water","hot water"], hum:["vocht","humidity"],
-  prog1:["volgt programma","following schedule"], prog0:["handmatig","manual"],
-  prog2:["tijdelijk","temporary"], prog8:["vast","held"],
-  today:["vandaag","today"], tomorrow:["morgen","tomorrow"], inDays:["over %d dagen","in %d days"],
-  power:["Nu","Now"], tariff:["Tarief","Tariff"], imp:["Afname","Import"], exp:["Teruglevering","Export"],
-  gas:["Gas (dit uur)","Gas (this hour)"], flow:["Stroomt","Flowing"], session:["Deze tapbeurt","This draw"],
-  total:["Meterstand","Meter"], notap:["Geen water","No flow"],
-  nocal:["Geen afspraken","No events"], nowaste:["Niets gepland","Nothing planned"],
-  unknown:["onbekend","unknown"], theme:["Licht / donker","Light / dark"],
-  thAuto:["Automatisch","Auto"], thLight:["Licht","Light"], thDark:["Donker","Dark"],
-  logout:["Uitloggen","Sign out"],
-  menu:["Instellingen","Settings"], mSettings:["Instellingen","Settings"], mSupport:["Ondersteuning","Support"],
-  mAgenda:["Agenda","Calendar"], mAgendaS:["Agenda's koppelen (iCal / webcal)","Link calendars (iCal / webcal)"],
-  mSchema:["Schakelschema","Switch schedule"], mSchemaS:["Lampen en stekkers op vaste tijden","Lights and plugs at set times"],
-  mSolar:["Zonnepanelen","Solar panels"], mSolarS:["Omvormers en bronnen voor zon","Inverters and solar sources"],
-  mHomey:["Homey","Homey"], mHomeyS:["Koppeling met Homey","Homey link"],
-  mHa:["Home Assistant","Home Assistant"], mHaS:["Adres en sleutel (token)","Address and key (token)"],
-  mPostnl:["PostNL & DHL","PostNL & DHL"], mPostnlS:["Pakketten volgen (accountgegevens)","Track parcels (account credentials)"],
-  mClient:["Clientmodus","Client mode"], mClientS:["Master-Toon en zijn web-login","Master Toon and its web login"],
-  mLogs:["Logbestanden","Log files"], mLogsS:["FreeToon en de apps","FreeToon and the apps"],
-  mDiag:["Diagnoserapport","Diagnose report"], mDiagS:["Voor ondersteuning","For support"],
-  mKetel:["Ketel-log","Boiler log"], mKetelS:["Wat de Toon met de ketel uitwisselt","What the Toon says to the boiler"]
+  room:["Binnen","Indoor","Intérieur"], setp:["Ingesteld","Set to","Consigne"],
+  p0:["Comfort","Comfort","Confort"], p1:["Thuis","Home","Maison"], p2:["Slapen","Sleep","Nuit"], p3:["Weg","Away","Absent"],
+  mprog:["Programma","Schedule","Programme"], mman:["Handmatig","Manual","Manuel"],
+  energy:["Energie","Energy","Énergie"], waste:["Afval","Waste","Déchets"], cal:["Agenda","Calendar","Agenda"],
+  vent:["Ventilatie","Ventilation","Ventilation"], vlow:["Laag","Low","Bas"], vhigh:["Hoog","High","Haut"],
+  vauto:["Auto","Auto","Auto"], vtimer:["Timer","Timer","Minuterie"], water:["Water","Water","Eau"],
+  fam:["Familie","Family","Famille"], curtain:["Gordijn","Curtain","Rideau"], copen:["Open","Open","Ouvrir"],
+  cstop:["Stop","Stop","Stop"], cclose:["Dicht","Close","Fermer"], inbox:["Berichten","Messages","Messages"],
+  radar:["Buienradar","Rain radar","Radar de pluie"], lights:["Lampen","Lights","Lampes"], nodata:["geen gegevens","no data","pas de données"],
+  on:["aan","on","allumé"], off:["uit","off","éteint"],
+  live:["verbonden","connected","connecté"], offline:["geen verbinding","disconnected","déconnecté"],
+  noToon:["De Toon meldt geen verbinding met de thermostaat.","The Toon reports no connection to the thermostat.","Le Toon signale une perte de connexion avec le thermostat."],
+  lost:["Verbinding met de Toon verbroken — opnieuw verbinden…","Lost the connection to the Toon — reconnecting…","Connexion avec le Toon perdue, reconnexion en cours..."],
+  fail:["Opdracht niet gelukt","Command failed","La commande a échoué"],
+  hvacoff:["Verwarming staat uit in ReToon","Heating is off in ReToon","Le chauffage est coupé dans ReToon"],
+  hvacon:["Verwarming aanzetten","Switch heating on","Allumer le chauffage"],
+  hvacask:["Verwarming aanzetten? ReToon regelt de verwarming, en die staat nu uit: de ketel krijgt geen warmtevraag, alleen de vorstbeveiliging werkt.","Switch the heating on? ReToon controls the heating, and it is off now: the boiler gets no heat request, only the frost protection works.","Allumer le chauffage ? ReToon pilote le chauffage, qui est actuellement coupé : la chaudière ne reçoit aucune demande de chaleur, seule la protection antigel fonctionne."],
+  burner:["brander aan","burner on","brûleur allumé"], dhw:["warm water","hot water","eau chaude"], hum:["vocht","humidity","humidité"],
+  prog1:["volgt programma","following schedule","suit le programme"], prog0:["handmatig","manual","manuel"],
+  prog2:["tijdelijk","temporary","temporaire"], prog8:["vast","held","fixe"],
+  today:["vandaag","today","aujourd'hui"], tomorrow:["morgen","tomorrow","demain"], inDays:["over %d dagen","in %d days","dans %d jours"],
+  power:["Nu","Now","Maintenant"], tariff:["Tarief","Tariff","Tarif"], imp:["Afname","Import","Prélèvement"], exp:["Teruglevering","Export","Injection"],
+  gas:["Gas (dit uur)","Gas (this hour)","Gaz (cette heure)"], flow:["Stroomt","Flowing","Débit"], session:["Deze tapbeurt","This draw","Ce puisage"],
+  total:["Meterstand","Meter","Index"], notap:["Geen water","No flow","Pas de débit"],
+  nocal:["Geen afspraken","No events","Aucun rendez-vous"], nowaste:["Niets gepland","Nothing planned","Rien de prévu"],
+  unknown:["onbekend","unknown","inconnu"], theme:["Licht / donker","Light / dark","Clair / sombre"],
+  thAuto:["Automatisch","Auto","Automatique"], thLight:["Licht","Light","Clair"], thDark:["Donker","Dark","Sombre"],
+  logout:["Uitloggen","Sign out","Se déconnecter"],
+  menu:["Instellingen","Settings","Paramètres"], mSettings:["Instellingen","Settings","Paramètres"], mSupport:["Ondersteuning","Support","Assistance"],
+  mAgenda:["Agenda","Calendar","Agenda"], mAgendaS:["Agenda's koppelen (iCal / webcal)","Link calendars (iCal / webcal)","Lier des agendas (iCal / webcal)"],
+  mSchema:["Schakelschema","Switch schedule","Programmation"], mSchemaS:["Lampen en stekkers op vaste tijden","Lights and plugs at set times","Lampes et prises à heures fixes"],
+  mSolar:["Zonnepanelen","Solar panels","Panneaux solaires"], mSolarS:["Omvormers en bronnen voor zon","Inverters and solar sources","Onduleurs et sources solaires"],
+  mHomey:["Homey","Homey","Homey"], mHomeyS:["Koppeling met Homey","Homey link","Liaison avec Homey"],
+  mHa:["Home Assistant","Home Assistant","Home Assistant"], mHaS:["Adres en sleutel (token)","Address and key (token)","Adresse et clé (token)"],
+  mPostnl:["PostNL & DHL","PostNL & DHL","PostNL & DHL"], mPostnlS:["Pakketten volgen (accountgegevens)","Track parcels (account credentials)","Suivi des colis (identifiants du compte)"],
+  mClient:["Clientmodus","Client mode","Mode client"], mClientS:["Master-Toon en zijn web-login","Master Toon and its web login","Toon maître et sa connexion web"],
+  mLogs:["Logbestanden","Log files","Journaux"], mLogsS:["FreeToon en de apps","FreeToon and the apps","FreeToon et les applications"],
+  mDiag:["Diagnoserapport","Diagnose report","Rapport de diagnostic"], mDiagS:["Voor ondersteuning","For support","Pour l'assistance"],
+  mKetel:["Ketel-log","Boiler log","Journal chaudière"], mKetelS:["Wat de Toon met de ketel uitwisselt","What the Toon says to the boiler","Ce que le Toon échange avec la chaudière"]
 };
 function t(k) { var e = T[k]; return e ? e[lang] : k; }
 function esc(s) {
@@ -342,7 +343,7 @@ function esc(s) {
   });
 }
 function num(v, d) { return (typeof v === "number" && isFinite(v)) ? v.toFixed(d) : "--"; }
-function dec(v, d) { return num(v, d).replace(".", lang ? "." : ","); }
+function dec(v, d) { return num(v, d).replace(".", lang === 1 ? "." : ","); }
 
 /* ---------- home-screen layout ----------
    The Toon sends its custom layout (visible tiles: type t, page p, grid cell
@@ -590,9 +591,11 @@ function wxIcon(code) {
 }
 
 /* ---------- clock ---------- */
-var DOW = [["zo","ma","di","wo","do","vr","za"],["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]];
+var DOW = [["zo","ma","di","wo","do","vr","za"],["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],
+           ["dim","lun","mar","mer","jeu","ven","sam"]];
 var MON = [["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"],
-           ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]];
+           ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+           ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."]];
 function pad(n) { return (n < 10 ? "0" : "") + n; }
 function tickClock() {
   var d = new Date();
@@ -711,7 +714,7 @@ function renderTiles() {
     var w = p1 ? S.p1_power_w : S.meter_power_w;
     $("e-w").textContent = (typeof w === "number" ? Math.round(w) : "--") + " W";
     $("e-kv").innerHTML = kv([
-      p1 && S.p1_tariff ? [t("tariff"), S.p1_tariff === 1 ? (lang ? "low" : "laag") : (lang ? "normal" : "normaal")] : null,
+      p1 && S.p1_tariff ? [t("tariff"), S.p1_tariff === 1 ? L("laag", "low", "creux") : L("normaal", "normal", "plein")] : null,
       p1 && S.p1_kwh_import > 0 ? [t("imp"), dec(S.p1_kwh_import, 1) + " kWh"] : null,
       p1 && S.p1_kwh_export > 0 ? [t("exp"), dec(S.p1_kwh_export, 1) + " kWh"] : null,
       S.gas_hour_m3 > 0 ? [t("gas"), dec(S.gas_hour_m3, 3) + " m³"] : null
@@ -734,7 +737,7 @@ function renderTiles() {
     var vs = [];
     if (S.vent_fan_rpm > 0) vs.push(S.vent_fan_rpm + " rpm");
     if (S.vent_remaining_min > 0) vs.push(S.vent_remaining_min + " min");
-    if (S.vent_filter_dirty) vs.push(lang ? "filter dirty" : "filter vervuild");
+    if (S.vent_filter_dirty) vs.push(L("filter vervuild", "filter dirty", "filtre encrassé"));
     $("v-sub").textContent = vs.join(" · ");
   }
 
@@ -771,6 +774,11 @@ function renderTiles() {
   }).join("");
 }
 
+/* Buienradar wind directions are Dutch (Z, ZO, NNW...): French letters in FR. */
+function wdir(d) {
+  d = String(d == null ? "" : d);
+  return lang === 2 ? d.replace(/[ZOW]/g, function (c) { return {Z:"S", O:"E", W:"O"}[c]; }) : d;
+}
 function renderWeather() {
   var on = !!S.wx_connected;
   show("t-wx", on);
@@ -782,11 +790,11 @@ function renderWeather() {
   if (!on) return;
   $("wx-now").textContent = dec(S.wx_current_temp, 1) + "°C";
   $("wx-desc").textContent = (S.wx_current_desc || "") +
-    (typeof S.wx_feel_temp === "number" ? " · " + (lang ? "feels like " : "voelt als ") + dec(S.wx_feel_temp, 1) + "°" : "");
+    (typeof S.wx_feel_temp === "number" ? " · " + L("voelt als ", "feels like ", "ressenti ") + dec(S.wx_feel_temp, 1) + "°" : "");
   var hrs = (S.wx_hours || []).slice(1, 6);      /* slot 0 is "now" (shown above) */
   $("wx-strip").innerHTML = hrs.map(function (h) {
     return '<div><div class="h">' + esc(h.label) + '</div><div class="tp">' + Math.round(h.temp) + "°</div>" +
-           wxIcon(h.icon) + '<div class="w">' + esc(h.dir) + " " + h.bft + "</div></div>";
+           wxIcon(h.icon) + '<div class="w">' + esc(wdir(h.dir)) + " " + h.bft + "</div></div>";
   }).join("");
   $("wx-days").innerHTML = (S.wx_days || []).slice(0, 5).map(function (d) {
     return '<div><div class="n">' + esc(d.day) + "</div>" + wxIcon(d.icon) +
@@ -868,11 +876,11 @@ function renderSlots() {
   /* Built-in functions a tile can be assigned (same names the Toon checks
      first, before installed integrations). */
   var LOCAL = {
-    "local:agenda": ["Agenda", "Calendar", "#4477cc"], "agenda": ["Agenda", "Calendar", "#4477cc"],
-    "local:waste": ["Afval", "Waste", "#88dd66"],
-    "local:templogger": ["Temperatuur", "Temperature", "#ff8844"],
-    "temperaturelogger": ["Temperatuur", "Temperature", "#ff8844"],
-    "local:hue": ["Philips Hue", "Philips Hue", "#ffcc44"], "local:sonos": ["Sonos", "Sonos", "#cc66aa"]
+    "local:agenda": ["Agenda", "Calendar", "#4477cc", "Agenda"], "agenda": ["Agenda", "Calendar", "#4477cc", "Agenda"],
+    "local:waste": ["Afval", "Waste", "#88dd66", "Déchets"],
+    "local:templogger": ["Temperatuur", "Temperature", "#ff8844", "Température"],
+    "temperaturelogger": ["Temperatuur", "Temperature", "#ff8844", "Température"],
+    "local:hue": ["Philips Hue", "Philips Hue", "#ffcc44", "Philips Hue"], "local:sonos": ["Sonos", "Sonos", "#cc66aa", "Sonos"]
   };
   Array.prototype.forEach.call(document.querySelectorAll(".slotcard"), function (el) {
     var id = el.getAttribute("data-slot");
@@ -881,7 +889,7 @@ function renderSlots() {
     var loc = LOCAL[id];
     if (loc) {
       el.style.setProperty("--bc", loc[2]);
-      h.textContent = loc[lang];
+      h.textContent = loc[lang === 2 ? 3 : lang];
       var list = id === "local:waste" ? wasteItems() : /agenda/.test(id) ? calItems() : "";
       ul.innerHTML = list;
       ul.classList.toggle("hidden", !list);
@@ -905,8 +913,9 @@ function renderSlots() {
 
 function render() {
   if (typeof S.ui_language === "number" && S.ui_language !== lang) {
-    lang = S.ui_language ? 1 : 0;
-    document.documentElement.lang = lang ? "en" : "nl";
+    lang = S.ui_language === 2 ? 2 : S.ui_language ? 1 : 0;
+    document.documentElement.lang = ["nl", "en", "fr"][lang];
+    $("btn-logs").title = t("mLogs");
     Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (el) {
       el.textContent = t(el.getAttribute("data-t"));
     });
