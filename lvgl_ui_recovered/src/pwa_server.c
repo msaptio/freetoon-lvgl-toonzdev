@@ -81,11 +81,37 @@
 #include "plugs.h"          /* /api/plugs (client mode, #121 step 9) */
 #include "retoon_bridge.h"  /* rt_hvac in /api/state, /api/hvac */
 #include "retoon_hvac_ui.h"
+#include "pwa_fr.h"         /* custom edition: French pages */
 
 #define PWA_PORT  10081
 #define PWA_ROOT  "/mnt/data/pwa"
 
+/* Custom edition (pwa_fr.c): while a French page is being answered, this
+ * thread's sends to that socket are collected, translated and sent at once. */
+static __thread struct { int on, fd; char * p; size_t n, cap; } g_fr_cap;
+static int sock_send_raw(int fd, const char * buf, size_t n);
 static int sock_send_all(int fd, const char * buf, size_t n) {
+    if (g_fr_cap.on && fd == g_fr_cap.fd) {
+        if (g_fr_cap.n + n > g_fr_cap.cap) {
+            size_t c = g_fr_cap.cap ? g_fr_cap.cap : 16384;
+            while (g_fr_cap.n + n > c) c *= 2;
+            char * q = c <= (1u << 20) ? realloc(g_fr_cap.p, c) : NULL;
+            if (!q) {                          /* too big: send what we have as is */
+                g_fr_cap.on = 0;
+                int rc = g_fr_cap.n ? sock_send_raw(fd, g_fr_cap.p, g_fr_cap.n) : 0;
+                free(g_fr_cap.p);
+                g_fr_cap.p = NULL; g_fr_cap.n = g_fr_cap.cap = 0;
+                return rc < 0 ? rc : sock_send_raw(fd, buf, n);
+            }
+            g_fr_cap.p = q; g_fr_cap.cap = c;
+        }
+        memcpy(g_fr_cap.p + g_fr_cap.n, buf, n);
+        g_fr_cap.n += n;
+        return 0;
+    }
+    return sock_send_raw(fd, buf, n);
+}
+static int sock_send_raw(int fd, const char * buf, size_t n) {
     size_t off = 0;
     while (off < n) {
         ssize_t k = send(fd, buf + off, n - off, MSG_NOSIGNAL);
@@ -4575,6 +4601,26 @@ static int g_pwa_active_clients = 0;
 static pthread_mutex_t g_pwa_clients_mu = PTHREAD_MUTEX_INITIALIZER;
 
 /* Worker thread for a single accepted connection. Owns the fd. */
+/* Custom edition: dispatch with the French translation of the HTML pages. */
+static int dispatch_fr(int fd, char * req) {
+    char path[256] = "";
+    if (sscanf(req, "%*7s %255s", path) != 1 || !pwa_fr_wanted(path)) return dispatch(fd, req);
+    g_fr_cap.fd = fd;
+    g_fr_cap.on = 1;
+    int rc = dispatch(fd, req);
+    int still = g_fr_cap.on;
+    g_fr_cap.on = 0;
+    if (still && g_fr_cap.n) {
+        size_t tn = 0;
+        char * t = pwa_fr_response(g_fr_cap.p, g_fr_cap.n, &tn);
+        if (t) { sock_send_raw(fd, t, tn); free(t); }
+        else sock_send_raw(fd, g_fr_cap.p, g_fr_cap.n);
+    }
+    free(g_fr_cap.p);
+    g_fr_cap.p = NULL; g_fr_cap.n = g_fr_cap.cap = 0;
+    return rc;
+}
+
 static void * conn_thread(void * arg) {
     int fd = (int)(intptr_t)arg;
     struct timeval tv = { .tv_sec = 5, .tv_usec = 0 };
@@ -4594,7 +4640,7 @@ static void * conn_thread(void * arg) {
         size_t have = r - (eoh + 4 - req);
         if (have >= need) break;
     }
-    if (r > 0) dispatch(fd, req);
+    if (r > 0) dispatch_fr(fd, req);
     close(fd);
     pthread_mutex_lock(&g_pwa_clients_mu);
     g_pwa_active_clients--;
