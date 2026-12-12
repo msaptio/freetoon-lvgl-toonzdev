@@ -146,9 +146,31 @@ void sched_device_name(const char * ref, char * out, size_t n) {
     if (!out[0]) snprintf(out, n, "%s", ref);
 }
 
+/* Custom edition: French rule texts. */
+static void sched_time_text_fr(const ss_rule_t * r, char * out, size_t n) {
+    const char * rnd = r->random ? " (al\xc3\xa9" "atoire +/-20 min)" : "";
+    if (r->mode == SS_CLOCK) { snprintf(out, n, "%02d:%02d%s", r->hhmm / 100 % 24, r->hhmm % 100 % 60, rnd); return; }
+    const char * what = r->mode == SS_SUNRISE ? "lever du soleil" : "coucher du soleil";
+    if (r->offset) snprintf(out, n, "%s %+d min%s", what, r->offset, rnd);
+    else snprintf(out, n, "%s%s", what, rnd);
+}
+static void sched_days_text_fr(int days, char * out, size_t n) {
+    static const char * const nm[7] = { "lu", "ma", "me", "je", "ve", "sa", "di" };
+    days &= SS_ALL_DAYS;
+    if (days == SS_ALL_DAYS) { snprintf(out, n, "tous les jours"); return; }
+    if (days == 0x1f)        { snprintf(out, n, "lu-ve"); return; }
+    if (days == 0x60)        { snprintf(out, n, "sa, di"); return; }
+    if (!days)               { snprintf(out, n, "aucun jour"); return; }
+    size_t o = 0;
+    out[0] = 0;
+    for (int i = 0; i < 7 && o < n; i++)
+        if ((days >> i) & 1) o += (size_t)snprintf(out + o, n - o, "%s%s", o ? ", " : "", nm[i]);
+}
+
 /* English versions of ss_time_text / ss_days_text (switch_sched_core.c stays
  * Dutch-only: its host test links it without the settings / i18n). */
 static void rule_time_text(const ss_rule_t * r, char * out, size_t n) {
+    if (settings.language == LANG_FR) { sched_time_text_fr(r, out, n); return; }
     if (settings.language != LANG_EN) { ss_time_text(r, out, n); return; }
     const char * rnd = r->random ? " (random +/-20 min)" : "";   /* UI fonts: ASCII only */
     if (r->mode == SS_CLOCK) { snprintf(out, n, "%02d:%02d%s", r->hhmm / 100 % 24, r->hhmm % 100 % 60, rnd); return; }
@@ -157,6 +179,7 @@ static void rule_time_text(const ss_rule_t * r, char * out, size_t n) {
     else snprintf(out, n, "%s%s", what, rnd);
 }
 static void rule_days_text(int days, char * out, size_t n) {
+    if (settings.language == LANG_FR) { sched_days_text_fr(days, out, n); return; }
     if (settings.language != LANG_EN) { ss_days_text(days, out, n); return; }
     static const char * const nm[7] = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
     days &= SS_ALL_DAYS;
