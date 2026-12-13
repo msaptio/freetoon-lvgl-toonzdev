@@ -3257,6 +3257,18 @@ static const tr_fr_entry_t TR_FR[] = {
       "Trois boutons à gauche de la croix ; le titre s'arrête avant le premier." },
     { "  Gas verbruik vandaag: <b>%.2f</b> m³\n", "  Gas used today: <b>%.2f</b> m³\n",
       "  Gaz consommé aujourd'hui : <b>%.2f</b> m³\n" },
+    { "Vastgepind", "Pinned",
+      "Épinglé" },
+    { "Weeranimaties (regen, zon, bliksem)", "Weather animations (rain, sun, lightning)",
+      "Animations météo (pluie, soleil, éclairs)" },
+    { "Kamer-Toon: vul een IP-adres in (bijv. 192.168.1.20).", "Room Toon: enter an IP address (e.g. 192.168.1.20).",
+      "Toon de la pièce : saisissez une adresse IP (par ex. 192.168.1.20)." },
+    { "Hangt de ketel aan een andere Toon (bijvoorbeeld in een koude ruimte)? Vul op de kamer-Toon het IP van de ketel-Toon in: de kamer-Toon bepaalt dan wanneer er gestookt wordt en zet de ketel-Toon op het aan- of uit-setpoint, met zijn programma uit. Draait er FreeToon op de ketel-Toon, dan valt die na 15 minuten zonder bericht terug op het uit-setpoint. Op de ketel-Toon het IP van de kamer-Toon invullen: nodig als de ketel-Toon ReToon draait. Leeg = uit.", "Is the boiler wired to another Toon (e.g. in a cold room)? On the room Toon, enter the boiler Toon's IP: the room Toon then decides when to heat and sets the boiler Toon to the on or off setpoint, its programme off. With FreeToon on the boiler Toon, it falls back to the off setpoint after 15 minutes without word. On the boiler Toon, enter the room Toon's IP: needed when the boiler Toon runs ReToon. Empty = off.",
+      "La chaudière est-elle raccordée à un autre Toon (par exemple dans une pièce froide) ? Sur le Toon de la pièce, saisissez l'IP du Toon chaudière : le Toon de la pièce décide alors quand chauffer et règle le Toon chaudière sur la consigne de marche ou d'arrêt, son programme désactivé. Si FreeToon tourne sur le Toon chaudière, celui-ci repasse sur la consigne d'arrêt après 15 minutes sans message. Sur le Toon chaudière, saisissez l'IP du Toon de la pièce : nécessaire si le Toon chaudière tourne sous ReToon. Vide = désactivé." },
+    { "IP van de kamer-Toon:", "Room Toon IP:",
+      "IP du Toon de la pièce :" },
+    { "Nog niets vastgepind. Tik hier en zet bij een apparaat \"Home\" aan.", "Nothing pinned yet. Tap here and switch \"Home\" on for a device.",
+      "Rien d'épinglé pour l'instant. Touchez ici et activez \"Home\" pour un appareil." },
 };
 
 #define TR_FR_COUNT (sizeof TR_FR / sizeof TR_FR[0])
