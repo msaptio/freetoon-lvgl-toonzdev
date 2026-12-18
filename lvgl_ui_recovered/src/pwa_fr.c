@@ -242,6 +242,20 @@ static const pwa_fr_entry_t PWA_FR[] = {
     { "Kies een apparaat.", "Choisissez un appareil." },
     { "Kies minstens een dag.", "Choisissez au moins un jour." },
     { "Ongeldige regel, niet opgeslagen.", "R\xc3\xa8gle invalide, non enregistr\xc3\xa9" "e." },
+    { "Adres en API-sleutel van een Homey Pro (2019+/2023). Een API-sleutel maak je in de Homey web-app (my.homey.app) &gt; Instellingen &gt; API-sleutels, met de rechten: apparaten bekijken en bedienen, zones bekijken, flows bekijken en starten.",
+      "Adresse et cl\xc3\xa9 API d'un Homey Pro (2019+/2023). Une cl\xc3\xa9 API se cr\xc3\xa9" "e dans l'app web Homey (my.homey.app) &gt; Param\xc3\xa8tres &gt; Cl\xc3\xa9s API, avec les droits : voir et commander les appareils, voir les zones, voir et lancer les flows." },
+    { "Oudere Homey (Early 2016/2018, zonder API-sleutel)",
+      "Homey plus ancien (Early 2016/2018, sans cl\xc3\xa9 API)" },
+    { "Gebruik",
+      "Utilisez" },
+    { "op een pc met Homey CLI om onderstaande twee waarden eenmalig op te halen; FreeToon vernieuwt de 24-uurs sessie daarna automatisch.",
+      "sur un PC avec Homey CLI pour r\xc3\xa9" "cup\xc3\xa9rer une seule fois les deux valeurs ci-dessous ; FreeToon renouvelle ensuite automatiquement la session de 24 heures." },
+    { "24 hex tekens",
+      "24 caract\xc3\xa8res hexad\xc3\xa9" "cimaux" },
+    { "Vernieuwsleutel (refresh token)",
+      "Cl\xc3\xa9 de renouvellement (refresh token)" },
+    { "API key",
+      "Cl\xc3\xa9 API" },
 };
 #define N_ENTRIES (sizeof PWA_FR / sizeof PWA_FR[0])
 
