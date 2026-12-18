@@ -289,7 +289,9 @@ static void ed_open(int idx) {
 
     l = mk_label(ed, tr("Dagen", "Days"), 20, THEME_TEXT_DIM);
     lv_obj_set_pos(l, lx, y + bh / 2 - 12);
-    static const char * const dn[7] = { "ma", "di", "wo", "do", "vr", "za", "zo" };
+    static const char * const dn_nl[7] = { "ma", "di", "wo", "do", "vr", "za", "zo" };
+    static const char * const dn_fr[7] = { "lu", "ma", "me", "je", "ve", "sa", "di" };   /* custom edition */
+    const char * const * dn = settings.language == LANG_FR ? dn_fr : dn_nl;
     int dw = (DISP_HOR - cx - 24 - 6 * 6) / 7;
     for (int i = 0; i < 7; i++) {
         ed_day[i] = mk_btn(ed, dn[i], dw, bh, THEME_BTN_BG, on_ed_day, i);

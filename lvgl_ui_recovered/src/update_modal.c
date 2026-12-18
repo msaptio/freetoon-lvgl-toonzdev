@@ -784,7 +784,7 @@ static void status_text(const upd_view_t * v, const snap_t * s, upd_inst_t ph, c
         break;
     case UPD_CHK_OK: {
         char when[48];
-        upd_fmt_when(s->last_epoch, (long)time(NULL), settings.language == LANG_NL, when, sizeof when);
+        upd_fmt_when(s->last_epoch, (long)time(NULL), settings.language == LANG_NL ? 1 : settings.language == LANG_FR ? 2 : 0, when, sizeof when);
         snprintf(out, n, tr("Gecontroleerd %s", "Checked %s"), when);
         break;
     }

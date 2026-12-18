@@ -17,6 +17,8 @@ upd_chk_t upd_check_kind(int checks_enabled, int checking, long last_epoch, int 
 void upd_fmt_when(long epoch, long now, int dutch, char * out, size_t n) {
     static const char * const MON_EN[12] = {"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};
     static const char * const MON_NL[12] = {"jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"};
+    /* custom edition: dutch == 2 is French */
+    static const char * const MON_FR[12] = {"janv.","f\xc3\xa9vr.","mars","avr.","mai","juin","juil.","ao\xc3\xbbt","sept.","oct.","nov.","d\xc3\xa9" "c."};
     time_t te = (time_t)epoch, tn = (time_t)now;
     struct tm e, c;
     localtime_r(&te, &e);
@@ -26,9 +28,9 @@ void upd_fmt_when(long epoch, long now, int dutch, char * out, size_t n) {
     time_t de = te - (time_t)(e.tm_hour * 3600 + e.tm_min * 60 + e.tm_sec);
     time_t dc = tn - (time_t)(c.tm_hour * 3600 + c.tm_min * 60 + c.tm_sec);
     long days = (long)((dc - de + 43200) / 86400);
-    if (days <= 0)      snprintf(out, n, "%s %02d:%02d", dutch ? "vandaag" : "today", e.tm_hour, e.tm_min);
-    else if (days == 1) snprintf(out, n, "%s %02d:%02d", dutch ? "gisteren" : "yesterday", e.tm_hour, e.tm_min);
-    else                snprintf(out, n, "%d %s %02d:%02d", e.tm_mday, (dutch ? MON_NL : MON_EN)[e.tm_mon % 12], e.tm_hour, e.tm_min);
+    if (days <= 0)      snprintf(out, n, "%s %02d:%02d", dutch == 2 ? "aujourd'hui" : dutch ? "vandaag" : "today", e.tm_hour, e.tm_min);
+    else if (days == 1) snprintf(out, n, "%s %02d:%02d", dutch == 2 ? "hier" : dutch ? "gisteren" : "yesterday", e.tm_hour, e.tm_min);
+    else                snprintf(out, n, "%d %s %02d:%02d", e.tm_mday, (dutch == 2 ? MON_FR : dutch ? MON_NL : MON_EN)[e.tm_mon % 12], e.tm_hour, e.tm_min);
 }
 
 void upd_view_compute(const upd_in_t * in, upd_view_t * v) {
