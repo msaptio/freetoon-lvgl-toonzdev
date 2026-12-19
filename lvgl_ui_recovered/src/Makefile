@@ -834,3 +834,6 @@ test-layoutmove:
 # Every host-side unit test, under ASan and UBSan. CI runs this in the "unit" job.
 .PHONY: test
 test: test-quby-otm test-otgw-api test-thermo-sunday test-humidity test-waterpress test-preset-temps test-degday test-nightuse test-month-report test-meter-notify test-stats-night test-stats-night-tsan test-month-note test-month-note-tsan test-daytemp test-daytemp-toon test-daytemp-toon-tsan test-waste test-wastefetch test-fetchcache test-homey test-solar test-day-balance test-day-avg test-use-sun test-gas-rewrite test-gas-flow test-stats-now test-energy-loggers test-energy-mix test-energy-rrd test-ha-gone test-hist-retry test-hist-late test-schedule test-hist test-zwave-own test-retoon-json test-setpoint-hold test-touch-tap test-retoon-start test-data-dir test-quit-now test-tiles test-tile-rot test-msgs test-sound test-minijson test-update test-update-tsan test-update-view test-sysinfo test-ble test-radar test-camera test-sonos-say test-stock-api test-hostparse test-backup test-layoutmove
+
+# custom: ha_mqtt_ext.c publishes BUILD_VERSION (HA "Version FreeToon")
+$(BUILDDIR)/ha_mqtt_ext.o: $(VERFILE)

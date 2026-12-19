@@ -209,6 +209,151 @@ int ha_ext_cmd(const char * topic, const char * v) {
     return 1;
 }
 
+/* ---- lot 4: diagnostics, French names, no false 0 ------------------------
+ * The Toon itself (CPU, free memory, SoC temperature, uptime, FreeToon
+ * version) on freetoon/toon/diag; and the upstream ha_mqtt.c entities
+ * published again under their own unique ids with French names, so HA
+ * renames them without a new entity or history. Their state topic is the
+ * upstream one; the boiler flow / return / pressure templates turn a 0
+ * (nothing received from the boiler yet) into "unknown". When the
+ * extension is off nothing is sent for them: ha_mqtt.c's own configs come
+ * back at its next connect. Keep S_UP / B_UP in step with ha_mqtt.c's
+ * S[] / B[] on a rebase. */
+static int put(char * b, int n, int cap, const char * field, double v, int prec);
+
+#ifndef BUILD_VERSION
+#define BUILD_VERSION "dev"
+#endif
+#define T_DIAG      "freetoon/toon/diag"
+#define T_UP_STATE  "freetoon/toon/state"                 /* = ha_mqtt.c T_STATE */
+
+static const char * const S_UP[][6] = {    /* obj, FR name, field, unit, dev_class, no0 */
+    { "freetoon_boiler_flow",   "Chaudi\\u00e8re d\\u00e9part",       "boiler_flow",   "\\u00b0C", "temperature", "1" },
+    { "freetoon_boiler_return", "Chaudi\\u00e8re retour",             "boiler_return", "\\u00b0C", "temperature", "1" },
+    { "freetoon_ch_pressure",   "Pression eau chauffage",             "pressure",      "bar",      "pressure",    "1" },
+    { "freetoon_ch_setpoint",   "Consigne eau chauffage",             "ch_setpoint",   "\\u00b0C", "temperature", "" },
+    { "freetoon_modulation",    "Modulation br\\u00fbleur",           "modulation",    "%",        "",            "" },
+    { "freetoon_humidity",      "Humidit\\u00e9",                     "humidity",      "%",        "humidity",    "" },
+    { "freetoon_co2",           "CO2",                                "co2",           "ppm",      "carbon_dioxide", "" },
+    { "freetoon_tvoc",          "COV totaux",                         "tvoc",          "ppb",      "volatile_organic_compounds_parts", "" },
+};
+static const char * const B_UP[][4] = {    /* obj, FR name, field, dev_class */
+    { "freetoon_burner",   "Br\\u00fbleur (chauffage)", "burner",   "heat" },
+    { "freetoon_dhw",      "Eau chaude en cours",       "dhw",      "running" },
+    { "freetoon_ot_error", "Erreur OpenTherm",          "ot_error", "problem" },
+};
+/* obj, name, field, unit, dev_class, state_class, precision (-1 = text) */
+static const struct { const char * obj, * name, * field, * unit, * dc, * sc; int prec; } D[] = {
+    { "freetoon_cpu",     "Processeur Toon",       "cpu",     "%",  "",            "measurement", 0 },
+    { "freetoon_mem",     "M\\u00e9moire libre Toon", "mem_mb", "MB", "data_size",  "measurement", 0 },
+    { "freetoon_soc_temp","Temp\\u00e9rature Toon", "soc_temp", "\\u00b0C", "temperature", "measurement", 1 },
+    { "freetoon_uptime",  "Dur\\u00e9e de fonctionnement Toon", "uptime_h", "h", "duration", "measurement", 1 },
+    { "freetoon_version", "Version FreeToon",      "version", "",   "",            "",            -1 },
+};
+#define D_N ((int)(sizeof(D) / sizeof(D[0])))
+
+static void lot4_discovery(ha_ext_pub_fn pub, void * ctx, int on) {
+    char topic[96], b[900], tpl[200], dc[64];
+    for (int i = 0; i < D_N; i++) {
+        snprintf(topic, sizeof topic, "homeassistant/sensor/%s/config", D[i].obj);
+        if (!on) { pub(ctx, topic, "", 1); continue; }
+        char extra[200] = "";
+        if (D[i].prec >= 0)
+            snprintf(extra, sizeof extra, "\"unit_of_meas\":\"%s\",%s%s%s\"stat_cla\":\"%s\",\"sug_dsp_prc\":%d,",
+                     D[i].unit, D[i].dc[0] ? "\"dev_cla\":\"" : "", D[i].dc, D[i].dc[0] ? "\"," : "",
+                     D[i].sc, D[i].prec);
+        snprintf(b, sizeof b,
+            "{\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_DIAG "\","
+            "\"val_tpl\":\"{{ value_json.%s }}\",%s\"ent_cat\":\"diagnostic\","
+            "\"avty_t\":\"" T_EXT_AVAIL "\"," EXT_DEV "}",
+            D[i].name, D[i].obj, D[i].field, extra);
+        pub(ctx, topic, b, 1);
+    }
+    if (!on) return;                      /* ha_mqtt.c's own configs return at its next connect */
+    for (unsigned i = 0; i < sizeof S_UP / sizeof S_UP[0]; i++) {
+        if (S_UP[i][5][0])                /* 0 = nothing from the boiler yet -> unknown */
+            snprintf(tpl, sizeof tpl, "{%% if value_json.%s|float(0) > 0 %%}{{ value_json.%s }}{%% else %%}None{%% endif %%}",
+                     S_UP[i][2], S_UP[i][2]);
+        else
+            snprintf(tpl, sizeof tpl, "{{ value_json.%s }}", S_UP[i][2]);
+        dc[0] = 0;
+        if (S_UP[i][4][0]) snprintf(dc, sizeof dc, "\"dev_cla\":\"%s\",", S_UP[i][4]);
+        snprintf(b, sizeof b,
+            "{\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_UP_STATE "\","
+            "\"val_tpl\":\"%s\",\"unit_of_meas\":\"%s\",%s"
+            "\"stat_cla\":\"measurement\",\"avty_t\":\"" T_EXT_AVAIL "\"," EXT_DEV "}",
+            S_UP[i][1], S_UP[i][0], tpl, S_UP[i][3], dc);
+        snprintf(topic, sizeof topic, "homeassistant/sensor/%s/config", S_UP[i][0]);
+        pub(ctx, topic, b, 1);
+    }
+    for (unsigned i = 0; i < sizeof B_UP / sizeof B_UP[0]; i++) {
+        snprintf(b, sizeof b,
+            "{\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_UP_STATE "\","
+            "\"val_tpl\":\"{{ value_json.%s }}\",\"pl_on\":\"ON\",\"pl_off\":\"OFF\","
+            "\"dev_cla\":\"%s\",\"avty_t\":\"" T_EXT_AVAIL "\"," EXT_DEV "}",
+            B_UP[i][1], B_UP[i][0], B_UP[i][2], B_UP[i][3]);
+        snprintf(topic, sizeof topic, "homeassistant/binary_sensor/%s/config", B_UP[i][0]);
+        pub(ctx, topic, b, 1);
+    }
+}
+
+/* CPU use since the last call, from /proc/stat's first line; NAN the first time. */
+static double cpu_pct(void) {
+    static unsigned long long last_total, last_idle;
+    FILE * f = fopen("/proc/stat", "r");
+    if (!f) return NAN;
+    unsigned long long u = 0, n = 0, sy = 0, id = 0, io = 0, irq = 0, sirq = 0, st = 0;
+    int k = fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu %llu", &u, &n, &sy, &id, &io, &irq, &sirq, &st);
+    fclose(f);
+    if (k < 4) return NAN;
+    unsigned long long total = u + n + sy + id + io + irq + sirq + st, idle = id + io;
+    double r = NAN;
+    if (last_total && total > last_total)
+        r = 100.0 * (double)((total - last_total) - (idle - last_idle)) / (double)(total - last_total);
+    last_total = total; last_idle = idle;
+    return r;
+}
+/* MemAvailable, else MemFree + Buffers + Cached (older kernels), in MB. */
+static double mem_mb(void) {
+    FILE * f = fopen("/proc/meminfo", "r");
+    if (!f) return NAN;
+    char line[128];
+    long avail = -1, fr = -1, buf = 0, cach = 0, v;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "MemAvailable: %ld", &v) == 1) avail = v;
+        else if (sscanf(line, "MemFree: %ld", &v) == 1) fr = v;
+        else if (sscanf(line, "Buffers: %ld", &v) == 1) buf = v;
+        else if (sscanf(line, "Cached: %ld", &v) == 1) cach = v;
+    }
+    fclose(f);
+    long kb = avail >= 0 ? avail : fr >= 0 ? fr + buf + cach : -1;
+    return kb < 0 ? NAN : kb / 1024.0;
+}
+static double read_first_double(const char * path) {
+    FILE * f = fopen(path, "r");
+    if (!f) return NAN;
+    double d;
+    int k = fscanf(f, "%lf", &d);
+    fclose(f);
+    return k == 1 ? d : NAN;
+}
+
+static void diag_state(ha_ext_pub_fn pub, void * ctx) {
+    double t = read_first_double("/sys/class/thermal/thermal_zone0/temp");
+    if (!isnan(t) && t > 1000) t /= 1000.0;              /* millidegrees */
+    if (!isnan(t) && (t < -20 || t > 150)) t = NAN;
+    double up = read_first_double("/proc/uptime");
+    char b[300];
+    int n = snprintf(b, sizeof b, "{");
+    n = put(b, n, sizeof b, "cpu", cpu_pct(), 0);
+    n = put(b, n, sizeof b, "mem_mb", mem_mb(), 0);
+    n = put(b, n, sizeof b, "soc_temp", t, 1);
+    n = put(b, n, sizeof b, "uptime_h", isnan(up) ? NAN : up / 3600.0, 1);
+    if (n < (int)sizeof b - 40) n += snprintf(b + n, sizeof b - n, ",\"version\":\"%.24s\"}", BUILD_VERSION);
+    else return;
+    pub(ctx, T_DIAG, b, 1);
+}
+
 void ha_ext_discovery(ha_ext_pub_fn pub, void * ctx) {
     int on = ha_ext_enabled();
     char topic[96], b[768];
@@ -225,6 +370,7 @@ void ha_ext_discovery(ha_ext_pub_fn pub, void * ctx) {
     }
     fprintf(stderr, "[ha_ext] energy entities %s\n", on ? "published" : "off (removed from HA)");
     settings_discovery(pub, ctx, on);
+    lot4_discovery(pub, ctx, on);
 }
 
 /* One "field":value pair; NAN = not known -> null. */
@@ -445,4 +591,5 @@ void ha_ext_state(ha_ext_pub_fn pub, void * ctx) {
     if (n < (int)sizeof b - 1) { b[n++] = '}'; b[n] = 0; } else return;   /* never send a cut JSON */
     pub(ctx, T_ENERGY, b, 1);
     settings_state(pub, ctx);
+    diag_state(pub, ctx);
 }
