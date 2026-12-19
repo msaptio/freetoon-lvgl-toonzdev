@@ -18,6 +18,8 @@
 #include "http.h"
 #include "zwave.h"
 #include "rrd_push.h"
+#include "boxtalk.h"
+#include "thermostat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -78,6 +80,135 @@ static const ext_sensor_t S[] = {
 };
 #define S_N ((int)(sizeof(S) / sizeof(S[0])))
 
+/* ---- lot 2: heating settings ---------------------------------------------
+ * The thermostat's installation settings, as the Verwarming window sets
+ * them (thermostat.h: happ_thermstat, or ReToon / the master Toon, which
+ * those functions handle). State on freetoon/toon/settings (retained JSON,
+ * null = not read yet), commands on freetoon/toon/cmd/ext/<name>. Every
+ * value is checked here against the window's own range, and every accepted
+ * command is logged. */
+#define T_SETTINGS  "freetoon/toon/settings"
+
+typedef struct {
+    const char * comp, * obj, * name, * field, * cmd, * extra;
+} ext_ctl_t;
+static const ext_ctl_t C[] = {
+    { "switch", "freetoon_program", "Programme hebdomadaire", "program", "program",
+      "\"pl_on\":\"ON\",\"pl_off\":\"OFF\",\"icon\":\"mdi:calendar-clock\"," },
+    { "switch", "freetoon_preheat", "Pr\\u00e9chauffage intelligent", "preheat", "preheat",
+      "\"pl_on\":\"ON\",\"pl_off\":\"OFF\",\"icon\":\"mdi:clock-fast\"," },
+    { "number", "freetoon_temp_offset", "Correction de temp\\u00e9rature", "temp_offset", "temp_offset",
+      "\"min\":-6,\"max\":6,\"step\":0.1,\"unit_of_meas\":\"\\u00b0C\",\"mode\":\"box\","
+      "\"ent_cat\":\"config\",\"icon\":\"mdi:thermometer-plus\"," },
+    { "select", "freetoon_ch_type", "R\\u00e9glage chauffage", "ch_type", "ch_type",
+      "\"options\":[\"Standard\",\"Manuel\"],\"ent_cat\":\"config\",\"icon\":\"mdi:radiator\"," },
+    { "number", "freetoon_ch_max_temp", "Temp\\u00e9rature max chauffage", "ch_max_temp", "ch_max_temp",
+      "\"min\":6,\"max\":90,\"step\":1,\"unit_of_meas\":\"\\u00b0C\",\"mode\":\"box\","
+      "\"dev_cla\":\"temperature\",\"ent_cat\":\"config\"," },
+    { "number", "freetoon_ch_max_rate", "Vitesse de chauffe max", "ch_max_rate", "ch_max_rate",
+      "\"min\":1,\"max\":8,\"step\":1,\"unit_of_meas\":\"\\u00b0C/h\",\"mode\":\"box\","
+      "\"ent_cat\":\"config\",\"icon\":\"mdi:speedometer\"," },
+};
+#define C_N ((int)(sizeof(C) / sizeof(C[0])))
+
+static void settings_discovery(ha_ext_pub_fn pub, void * ctx, int on) {
+    char topic[96], b[900];
+    for (int i = 0; i < C_N; i++) {
+        snprintf(topic, sizeof topic, "homeassistant/%s/%s/config", C[i].comp, C[i].obj);
+        if (!on) { pub(ctx, topic, "", 1); continue; }
+        snprintf(b, sizeof b,
+            "{\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_SETTINGS "\","
+            "\"val_tpl\":\"{{ value_json.%s }}\",\"cmd_t\":\"" HA_EXT_CMD "%s\",%s"
+            "\"avty_t\":\"" T_EXT_AVAIL "\"," EXT_DEV "}",
+            C[i].name, C[i].obj, C[i].field, C[i].cmd, C[i].extra);
+        pub(ctx, topic, b, 1);
+    }
+}
+
+/* program_state: 1 BASE, 2 TEMPOVERRIDE (a change until the next block,
+ * the program stays on), 8 LOCKEDBASE = on; 0 MANUAL = off; -1 unknown. */
+static const char * program_onoff(void) {
+    int ps = toon_state.program_state;
+    return ps < 0 ? NULL : ps == 0 ? "OFF" : "ON";
+}
+
+static void settings_state(ha_ext_pub_fn pub, void * ctx) {
+    const toon_state_t * t = &toon_state;
+    const char * prog = program_onoff();
+    int ch = t->ch_inst_valid;
+    const char * ct = !ch ? NULL : t->ch_heating_type == CH_INST_STANDARD ? "Standard"
+                    : t->ch_heating_type == CH_INST_MANUAL ? "Manuel" : NULL;
+    char b[400], off[16], mt[16], mr[16];
+    snprintf(off, sizeof off, t->temp_offset_valid ? "%.1f" : "null", (double)t->temp_offset);
+    snprintf(mt, sizeof mt, ch ? "%.0f" : "null", (double)t->ch_max_temp);
+    snprintf(mr, sizeof mr, ch ? "%.0f" : "null", (double)t->ch_max_rate);
+    snprintf(b, sizeof b,
+        "{\"program\":%s%s%s,\"preheat\":%s,\"temp_offset\":%s,"
+        "\"ch_type\":%s%s%s,\"ch_max_temp\":%s,\"ch_max_rate\":%s}",
+        prog ? "\"" : "", prog ? prog : "null", prog ? "\"" : "",
+        t->program_state < 0 ? "null" : t->preheating_enabled ? "\"ON\"" : "\"OFF\"", off,
+        ct ? "\"" : "", ct ? ct : "null", ct ? "\"" : "", mt, mr);
+    pub(ctx, T_SETTINGS, b, 1);
+}
+
+/* A number from an MQTT payload: 1 when it is all number and finite. */
+static int num_payload(const char * v, double * out) {
+    char * e;
+    double d = strtod(v, &e);
+    while (*e == ' ' || *e == '\r' || *e == '\n') e++;
+    if (e == v || *e || isnan(d) || isinf(d)) return 0;
+    *out = d;
+    return 1;
+}
+
+int ha_ext_cmd(const char * topic, const char * v) {
+    size_t pl = sizeof(HA_EXT_CMD) - 1;
+    if (strncmp(topic, HA_EXT_CMD, pl) != 0) return 0;
+    const char * c = topic + pl;
+    if (!ha_ext_enabled()) {
+        fprintf(stderr, "[ha_ext] HA -> %s ignored (extension off)\n", c);
+        return 1;
+    }
+    double d;
+    int rc = -2;                               /* -2 = refused */
+    if (!strcmp(c, "program")) {
+        if (!strcmp(v, "ON"))       rc = thermostat_resume_schedule();
+        else if (!strcmp(v, "OFF")) rc = thermostat_set_manual();
+    } else if (!strcmp(c, "preheat")) {
+        if (!strcmp(v, "ON"))       rc = thermostat_set_preheating(1);
+        else if (!strcmp(v, "OFF")) rc = thermostat_set_preheating(0);
+    } else if (!strcmp(c, "temp_offset")) {
+        if (num_payload(v, &d) && d >= -6.0 && d <= 6.0)
+            rc = thermostat_set_temp_offset((float)(floor(d * 10.0 + 0.5) / 10.0));
+    } else if (!strcmp(c, "ch_type") || !strcmp(c, "ch_max_temp") || !strcmp(c, "ch_max_rate")) {
+        /* the three go together, as in the window: a limit switches to Manuel */
+        if (!toon_state.ch_inst_valid) {
+            fprintf(stderr, "[ha_ext] HA -> %s=%s refused: heating settings not read yet\n", c, v);
+            thermostat_get_ch_settings();
+            return 1;
+        }
+        int type = toon_state.ch_heating_type == CH_INST_MANUAL ? CH_INST_MANUAL : CH_INST_STANDARD;
+        int mt = (int)(toon_state.ch_max_temp + 0.5f), mr = (int)(toon_state.ch_max_rate + 0.5f);
+        int ok = 1;
+        if (!strcmp(c, "ch_type")) {
+            if (!strcmp(v, "Standard"))   type = CH_INST_STANDARD;
+            else if (!strcmp(v, "Manuel")) type = CH_INST_MANUAL;
+            else ok = 0;
+        } else if (num_payload(v, &d) && d == floor(d)) {
+            type = CH_INST_MANUAL;
+            if (!strcmp(c, "ch_max_temp")) { if (d >= 6 && d <= 90) mt = (int)d; else ok = 0; }
+            else                           { if (d >= 1 && d <= 8)  mr = (int)d; else ok = 0; }
+        } else ok = 0;
+        if (ok) {
+            rc = thermostat_set_ch_settings(type, mt, mr);
+            if (rc == 0) thermostat_get_ch_settings();   /* read back */
+        }
+    }
+    if (rc == -2) fprintf(stderr, "[ha_ext] HA -> %s=%s refused (out of range or unknown)\n", c, v);
+    else          fprintf(stderr, "[ha_ext] HA -> %s=%s (%s)\n", c, v, rc == 0 ? "sent" : "send failed");
+    return 1;
+}
+
 void ha_ext_discovery(ha_ext_pub_fn pub, void * ctx) {
     int on = ha_ext_enabled();
     char topic[96], b[768];
@@ -93,6 +224,7 @@ void ha_ext_discovery(ha_ext_pub_fn pub, void * ctx) {
         pub(ctx, topic, b, 1);
     }
     fprintf(stderr, "[ha_ext] energy entities %s\n", on ? "published" : "off (removed from HA)");
+    settings_discovery(pub, ctx, on);
 }
 
 /* One "field":value pair; NAN = not known -> null. */
@@ -312,4 +444,5 @@ void ha_ext_state(ha_ext_pub_fn pub, void * ctx) {
     n = put(b, n, sizeof b, "water_flow",  water_available() ? (double)water_now_lpm() : NAN, 1);
     if (n < (int)sizeof b - 1) { b[n++] = '}'; b[n] = 0; } else return;   /* never send a cut JSON */
     pub(ctx, T_ENERGY, b, 1);
+    settings_state(pub, ctx);
 }

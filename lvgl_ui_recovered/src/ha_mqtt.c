@@ -383,6 +383,7 @@ static void handle_cmd(const char * topic, const char * payload, int plen) {
     char v[32];
     int n = plen < (int)sizeof(v) - 1 ? plen : (int)sizeof(v) - 1;
     memcpy(v, payload, n); v[n] = 0;
+    if (ha_ext_cmd(topic, v)) return;               /* custom: ha_mqtt_ext.c */
     if (strncmp(topic, T_INPUT, sizeof(T_INPUT) - 1) == 0) {
         handle_input(topic + sizeof(T_INPUT) - 1, v);
         return;
@@ -444,6 +445,7 @@ static void run_once(void) {
     mq_sub(fd, 2, T_CMD_PRES);
     mq_sub(fd, 3, T_NOTIFY);
     mq_sub(fd, 4, T_INPUT "+");
+    mq_sub(fd, 5, HA_EXT_CMD "+");                  /* custom: ha_mqtt_ext.c commands */
     publish_state(fd);
 
     time_t next_pub  = time(NULL) + HA_PUBLISH_S;
