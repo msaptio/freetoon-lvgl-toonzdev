@@ -67,7 +67,7 @@ static const char * const DESC[][2] = {
     { "freetoon_temp_offset", "Correction ajoutée à la température mesurée par le Toon, si son capteur lit trop haut ou trop bas (de -6 à +6 °C)." },
     { "freetoon_ch_type",     "Standard : limites par défaut de la chaudière. Manuel : limites réglées ci-dessous." },
     { "freetoon_ch_max_temp", "Température maximale de l'eau de chauffage demandée à la chaudière (OpenTherm)." },
-    { "freetoon_ch_max_rate", "Vitesse de montée en température retenue par le Toon (°C par heure), utilisée notamment pour calculer le préchauffage. La modifier passe le réglage chauffage en Manuel." },
+    { "freetoon_ch_max_rate", "Vitesse de montée en température retenue par le Toon (°C par heure), utilisée notamment pour calculer le préchauffage." },
     { "freetoon_boiler_flow",   "Température de l'eau qui sort de la chaudière (OpenTherm)." },
     { "freetoon_boiler_return", "Température de l'eau qui revient à la chaudière (OpenTherm)." },
     { "freetoon_ch_pressure",   "Pression de l'eau du circuit de chauffage (OpenTherm)." },
