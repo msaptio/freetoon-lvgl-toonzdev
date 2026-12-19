@@ -20,6 +20,11 @@ void ha_ext_state(ha_ext_pub_fn pub, void * ctx);
 
 /* boxtalk.c handle_notify: the values hcb_rrd's loggers sample (indexes,
  * flows), keyed on the notifying device uuid. Cheap when off. */
+/* Commands from HA: freetoon/toon/cmd/ext/<name> (ha_mqtt.c subscribes to
+ * HA_EXT_CMD "+"). Returns 1 when the topic is ours (handled or refused). */
+#define HA_EXT_CMD "freetoon/toon/cmd/ext/"
+int ha_ext_cmd(const char * topic, const char * payload);
+
 void ha_ext_on_notify(const char * src_uuid, const char * xml);
 
 #endif
