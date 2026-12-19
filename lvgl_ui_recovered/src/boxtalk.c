@@ -10,6 +10,7 @@
  * just hunt for attribute values and child-element text via strstr.
  */
 #include "boxtalk.h"
+#include "ha_mqtt_ext.h"   /* custom */
 #include "i18n.h"
 #include "inbox.h"
 #include "msgstore.h"
@@ -503,6 +504,7 @@ static void handle_notify(const char* xml) {
     char src_uuid[64] = {0};
     attr_value(xml, "uuid", src_uuid, sizeof(src_uuid));
     hist_shadow_on_notify(src_uuid, xml);   /* the history store samples what hcb_rrd samples */
+    ha_ext_on_notify(src_uuid, xml);        /* custom: HA energy indexes (ha_mqtt_ext.c) */
     /* sid is full urn: extract the trailing part */
     const char* tail = strrchr(sid, ':');
     if (tail) tail++; else tail = sid;
