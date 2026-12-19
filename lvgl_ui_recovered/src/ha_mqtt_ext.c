@@ -1,0 +1,315 @@
+/* ha_mqtt_ext.c - custom (msaptio fork): extra Home Assistant entities.
+ *
+ * Lot 1, energy: power, solar, gas and water now, the meter registers as
+ * kWh / m3 indexes and today's totals, with the device / state classes the
+ * HA Energy dashboard needs (total_increasing for the indexes).
+ *
+ * Published on the ha_mqtt.c connection (same broker, same "Toon" device,
+ * same availability topic) to one retained JSON topic, freetoon/toon/energy.
+ * A value that is not known is sent as null, which HA shows as "unknown":
+ * never a false 0, which would break the Energy statistics.
+ *
+ * Off unless the flag file exists (see ha_mqtt_ext.h). Names are French,
+ * whatever the screen language: this fork's HA is French. */
+#include "ha_mqtt_ext.h"
+#include "energy.h"
+#include "meteradapter.h"
+#include "settings.h"
+#include "http.h"
+#include "zwave.h"
+#include "rrd_push.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <unistd.h>
+#include <time.h>
+#include <pthread.h>
+
+#define EXT_FLAG    "/mnt/data/freetoon_ha_ext/enabled"
+#define T_EXT_AVAIL "freetoon/toon/availability"          /* = ha_mqtt.c T_AVAIL */
+#define T_ENERGY    "freetoon/toon/energy"
+/* = ha_mqtt.c HA_DEV: the same device, so HA groups everything under "Toon". */
+#define EXT_DEV "\"dev\":{\"ids\":[\"freetoon_toon\"],\"name\":\"Toon\"," \
+                "\"mf\":\"Quby / freetoon\",\"mdl\":\"Toon\"}"
+
+int ha_ext_enabled(void) {
+    const char * p = getenv("TOONUI_HA_EXT_FLAG");
+    return access(p && *p ? p : EXT_FLAG, F_OK) == 0;
+}
+
+/* obj (unique id), name (JSON-escaped), JSON field, unit, device_class,
+ * state_class, display precision */
+typedef struct {
+    const char * obj, * name, * field, * unit, * dev_cla, * stat_cla;
+    int prec;
+} ext_sensor_t;
+
+static const ext_sensor_t S[] = {
+    { "freetoon_power",       "Consommation \\u00e9lectrique", "power",       "W",
+      "power",  "measurement",      0 },
+    { "freetoon_grid_power",  "Puissance r\\u00e9seau",        "grid_power",  "W",
+      "power",  "measurement",      0 },
+    { "freetoon_solar_power", "Production solaire",            "solar_power", "W",
+      "power",  "measurement",      0 },
+    { "freetoon_gas_flow",    "D\\u00e9bit gaz",               "gas_flow",    "m\\u00b3/h",
+      "volume_flow_rate", "measurement", 3 },
+    { "freetoon_elec_high",   "Index \\u00e9lectricit\\u00e9 jour", "elec_high", "kWh",
+      "energy", "total_increasing", 3 },
+    { "freetoon_elec_low",    "Index \\u00e9lectricit\\u00e9 nuit", "elec_low",  "kWh",
+      "energy", "total_increasing", 3 },
+    { "freetoon_prod_high",   "Index production jour",         "prod_high",   "kWh",
+      "energy", "total_increasing", 3 },
+    { "freetoon_prod_low",    "Index production nuit",         "prod_low",    "kWh",
+      "energy", "total_increasing", 3 },
+    { "freetoon_gas_total",   "Index gaz",                     "gas_total",   "m\\u00b3",
+      "gas",    "total_increasing", 3 },
+    { "freetoon_solar_total", "Index production solaire",      "solar_total", "kWh",
+      "energy", "total_increasing", 3 },
+    { "freetoon_elec_today",  "\\u00c9lectricit\\u00e9 aujourd'hui", "elec_today", "kWh",
+      "energy", "total_increasing", 2 },
+    { "freetoon_gas_today",   "Gaz aujourd'hui",               "gas_today",   "m\\u00b3",
+      "gas",    "total_increasing", 3 },
+    { "freetoon_water_total", "Index eau",                     "water_total", "m\\u00b3",
+      "water",  "total_increasing", 3 },
+    { "freetoon_water_flow",  "D\\u00e9bit eau",               "water_flow",  "L/min",
+      "volume_flow_rate", "measurement", 1 },
+};
+#define S_N ((int)(sizeof(S) / sizeof(S[0])))
+
+void ha_ext_discovery(ha_ext_pub_fn pub, void * ctx) {
+    int on = ha_ext_enabled();
+    char topic[96], b[768];
+    for (int i = 0; i < S_N; i++) {
+        snprintf(topic, sizeof topic, "homeassistant/sensor/%s/config", S[i].obj);
+        if (!on) { pub(ctx, topic, "", 1); continue; }    /* removes it from HA */
+        snprintf(b, sizeof b,
+            "{\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_ENERGY "\","
+            "\"val_tpl\":\"{{ value_json.%s }}\",\"unit_of_meas\":\"%s\","
+            "\"dev_cla\":\"%s\",\"stat_cla\":\"%s\",\"sug_dsp_prc\":%d,"
+            "\"avty_t\":\"" T_EXT_AVAIL "\"," EXT_DEV "}",
+            S[i].name, S[i].obj, S[i].field, S[i].unit, S[i].dev_cla, S[i].stat_cla, S[i].prec);
+        pub(ctx, topic, b, 1);
+    }
+    fprintf(stderr, "[ha_ext] energy entities %s\n", on ? "published" : "off (removed from HA)");
+}
+
+/* One "field":value pair; NAN = not known -> null. */
+static int put(char * b, int n, int cap, const char * field, double v, int prec) {
+    if (n >= cap) return n;
+    if (isnan(v)) return n + snprintf(b + n, cap - n, "%s\"%s\":null", n > 1 ? "," : "", field);
+    return n + snprintf(b + n, cap - n, "%s\"%s\":%.*f", n > 1 ? "," : "", field, prec, v);
+}
+static double pos(double v)  { return v > 0 ? v : NAN; }   /* registers: > 0 or unknown */
+static double nneg(double v) { return v >= 0 ? v : NAN; }  /* today / flows: >= 0 or unknown */
+
+/* ---- what hcb_rrd samples ---------------------------------------------
+ * The Toon's own history (hcb_rrd) samples, per logger, one device / state
+ * variable named in config_hcb_rrd.xml. On a meter adapter those are
+ * happ_pwrusage's output devices, which notify on every change: the
+ * "_orig" quantity loggers carry the meter's own index (what the stock
+ * "Meterstanden" shows), elec_flow the house's use, elec_solar_* the solar
+ * meter. Seen on an analog meter + Engie solar kit (19/12/2026): the
+ * powerUsage dataset (energy_readings) moves only now and then, the Z-Wave
+ * endpoints count from another origin, GetCurrentUsage has no registers and
+ * its powerProduction stays 0. So the notifies are the source; the hook is
+ * one line in boxtalk.c handle_notify. */
+enum { LG_NT, LG_LT, LG_NT_PRODU, LG_LT_PRODU, LG_GAS, LG_SOLAR_Q, LG_HOUSE_F, LG_SOLAR_F, LG_N };
+static const char * const LG_NAME[LG_N][2] = {       /* preferred, fallback */
+    { "elec_quantity_nt_orig", "elec_quantity_nt" },
+    { "elec_quantity_lt_orig", "elec_quantity_lt" },
+    { "elec_quantity_nt_produ", NULL },
+    { "elec_quantity_lt_produ", NULL },
+    { "gas_quantity", NULL },
+    { "elec_solar_quantity", NULL },
+    { "elec_flow", NULL },
+    { "elec_solar_flow", NULL },
+};
+typedef struct { char dev[48], var[48]; double v; long at; } lg_t;
+static lg_t g_lg[LG_N];
+static long g_lg_map_at;
+static pthread_mutex_t g_lg_mx = PTHREAD_MUTEX_INITIALIZER;
+
+static void lg_refresh_map(void) {
+    long now = (long)time(NULL);
+    if (g_lg_map_at && now - g_lg_map_at < 600) return;
+    g_lg_map_at = now;
+    char line[400];
+    int o = 0;
+    for (int i = 0; i < LG_N; i++) {
+        char d[96] = "", sv[96] = "", v[96] = "";
+        int rc = rrd_logger_source(LG_NAME[i][0], d, sizeof d, sv, sizeof sv, v, sizeof v);
+        if ((rc != 0 || !d[0] || !strcmp(d, "placeholder")) && LG_NAME[i][1]) {
+            d[0] = v[0] = 0;
+            rc = rrd_logger_source(LG_NAME[i][1], d, sizeof d, sv, sizeof sv, v, sizeof v);
+        }
+        if (rc != 0 || !strcmp(d, "placeholder") || strlen(d) >= sizeof g_lg[0].dev ||
+            !v[0] || strlen(v) >= sizeof g_lg[0].var)
+            d[0] = v[0] = 0;
+        pthread_mutex_lock(&g_lg_mx);
+        if (strcmp(g_lg[i].dev, d)) { g_lg[i].v = 0; g_lg[i].at = 0; }   /* other device */
+        snprintf(g_lg[i].dev, sizeof g_lg[i].dev, "%s", d);
+        snprintf(g_lg[i].var, sizeof g_lg[i].var, "%s", v);
+        pthread_mutex_unlock(&g_lg_mx);
+        if (o < (int)sizeof line - 40)
+            o += snprintf(line + o, sizeof line - (size_t)o, " %d=%.8s", i, d[0] ? d : "-");
+    }
+    fprintf(stderr, "[ha_ext] logger devices:%s\n", line);
+}
+
+void ha_ext_on_notify(const char * src_uuid, const char * xml) {
+    if (!src_uuid || !src_uuid[0] || !xml || !g_lg_map_at) return;
+    long now = (long)time(NULL);
+    pthread_mutex_lock(&g_lg_mx);
+    for (int i = 0; i < LG_N; i++) {
+        if (!g_lg[i].dev[0] || strcmp(g_lg[i].dev, src_uuid)) continue;
+        char open[64];
+        snprintf(open, sizeof open, "<%.48s>", g_lg[i].var);
+        const char * p = strstr(xml, open);
+        if (!p) continue;
+        p += strlen(open);
+        char * e;
+        double v = strtod(p, &e);
+        if (e != p && !isnan(v)) { g_lg[i].v = v; g_lg[i].at = now; }
+    }
+    pthread_mutex_unlock(&g_lg_mx);
+}
+
+/* The last notified value, NAN when none or older than max_age_s. */
+static double lg_get(int i, long max_age_s) {
+    pthread_mutex_lock(&g_lg_mx);
+    double v = g_lg[i].at && (long)time(NULL) - g_lg[i].at <= max_age_s ? g_lg[i].v : NAN;
+    pthread_mutex_unlock(&g_lg_mx);
+    return v;
+}
+
+/* happ_pwrusage GetCurrentUsage (every publish): the house's use now
+ * (powerUsage value, else avgValue), a fallback until the flow notifies
+ * come. Some firmwares also give the registers (meterReading*, Wh / litres
+ * of gas); Steven's does not. */
+typedef struct { double use_w, prod_w, elec_hi, elec_lo, prod_hi, prod_lo, gas_l; } gcu_t;
+
+/* The number after "key": inside [obj, end); NAN when absent or null. */
+static double jnum_in(const char * obj, const char * end, const char * key) {
+    char k[40];
+    snprintf(k, sizeof k, "\"%s\"", key);
+    size_t kl = strlen(k);
+    for (const char * p = obj; p && p < end; p++) {
+        p = strstr(p, k);
+        if (!p || p >= end) break;
+        const char * v = p + kl;
+        while (*v == ' ' || *v == '\t') v++;
+        if (*v != ':') continue;                  /* a longer key, or a value */
+        v++;
+        while (*v == ' ' || *v == '\t') v++;
+        char * e;
+        double d = strtod(v, &e);
+        return e == v ? NAN : d;
+    }
+    return NAN;
+}
+/* [start, end) of the object after "name": */
+static const char * jobj(const char * buf, const char * name, const char ** end) {
+    char k[40];
+    snprintf(k, sizeof k, "\"%s\"", name);
+    const char * p = strstr(buf, k);
+    if (!p) return NULL;
+    p = strchr(p + strlen(k), '{');
+    if (!p) return NULL;
+    *end = strchr(p, '}');
+    return *end ? p : NULL;
+}
+static double first(double a, double b) { return isnan(a) ? b : a; }
+
+/* A register never goes down in what HA gets: a total_increasing sensor that
+ * drops is taken as a meter reset, and the next value would then count the
+ * whole index again (a huge spike in the Energy dashboard). A lower value
+ * (the older dataset after a failed poll) is replaced by the last one sent. */
+enum { RG_ELEC_HI, RG_ELEC_LO, RG_PROD_HI, RG_PROD_LO, RG_GAS, RG_SOLAR, RG_N };
+static double g_last[RG_N];                     /* 0 = nothing sent yet */
+static double mono(int i, double v) {
+    if (isnan(v) || v <= 0) return g_last[i] > 0 ? g_last[i] : NAN;
+    if (v < g_last[i]) return g_last[i];
+    return g_last[i] = v;
+}
+
+static int read_gcu(gcu_t * g) {
+    g->use_w = g->prod_w = g->elec_hi = g->elec_lo = g->prod_hi = g->prod_lo = g->gas_l = NAN;
+    if (settings.client_mode || settings.energy_source != 0 || zwave_own_driver()) return 0;
+    char buf[1536];
+    if (http_fetch_to("http://127.0.0.1:10080/happ_pwrusage?action=GetCurrentUsage",
+                      buf, sizeof buf, 2) != 0) return 0;
+    const char * e, * o;
+    if ((o = jobj(buf, "powerUsage", &e))) {
+        g->use_w   = first(jnum_in(o, e, "value"), jnum_in(o, e, "avgValue"));
+        g->elec_hi = jnum_in(o, e, "meterReading");
+        g->elec_lo = jnum_in(o, e, "meterReadingLow");
+    }
+    if ((o = jobj(buf, "powerProduction", &e))) {
+        g->prod_w  = first(jnum_in(o, e, "value"), jnum_in(o, e, "avgValue"));
+        g->prod_hi = jnum_in(o, e, "meterReading");
+        g->prod_lo = jnum_in(o, e, "meterReadingLow");
+    }
+    if ((o = jobj(buf, "gasUsage", &e))) g->gas_l = jnum_in(o, e, "meterReading");
+    return 1;
+}
+
+void ha_ext_state(ha_ext_pub_fn pub, void * ctx) {
+    if (!ha_ext_enabled()) return;
+    int meter = settings.energy_source == 0 && !settings.client_mode;   /* the Toon's own adapter */
+    int conn  = energy_connected();
+
+    energy_readings_t r;
+    energy_readings(&r);                       /* fills NAN for what is not known */
+    if (meter) lg_refresh_map();
+    gcu_t g;
+    int live = read_gcu(&g);
+    /* registers, first known of: the notified logger value (live), the
+     * GetCurrentUsage register, the powerUsage dataset. A day old at most:
+     * a quantity notifies only when it moves (gas in summer, solar at night). */
+    #define REG(lg, gcu, ds) (!isnan(lg_get(lg, 86400)) ? lg_get(lg, 86400) : pos(gcu) > 0 ? (gcu) : (ds))
+    double elec_hi = REG(LG_NT, g.elec_hi, r.elec_normal_wh);
+    double elec_lo = REG(LG_LT, g.elec_lo, r.elec_low_wh);
+    double prod_hi = REG(LG_NT_PRODU, g.prod_hi, r.prod_normal_wh);
+    double prod_lo = REG(LG_LT_PRODU, g.prod_lo, r.prod_low_wh);
+    double gas_l   = REG(LG_GAS, g.gas_l, r.gas_l);
+    double solar_q = lg_get(LG_SOLAR_Q, 86400);
+    #undef REG
+    if (isnan(gas_l) && energy_gas_m3() > 0) gas_l = energy_gas_m3() * 1000.0;
+    elec_hi = mono(RG_ELEC_HI, elec_hi);
+    elec_lo = mono(RG_ELEC_LO, elec_lo);
+    prod_hi = mono(RG_PROD_HI, prod_hi);
+    prod_lo = mono(RG_PROD_LO, prod_lo);
+    gas_l   = mono(RG_GAS, gas_l);
+    solar_q = mono(RG_SOLAR, solar_q);
+
+    /* power: the house's use, the solar production and the grid draw
+     * (house - solar, negative = export). Notified flows first (5 min). */
+    double solar = lg_get(LG_SOLAR_F, 300);
+    if (isnan(solar) && energy_have_solar()) solar = energy_solar_w();
+    double house = lg_get(LG_HOUSE_F, 300), grid = NAN;
+    if (isnan(house) && live && !isnan(g.use_w) && g.use_w >= 0) house = g.use_w;
+    if (isnan(house) && conn && !meter) house = energy_power_w();
+    if (!isnan(house)) grid = house - (isnan(solar) ? 0 : solar);
+
+    char b[768];
+    int n = snprintf(b, sizeof b, "{");
+    n = put(b, n, sizeof b, "power",       house, 0);
+    n = put(b, n, sizeof b, "grid_power",  grid, 0);
+    n = put(b, n, sizeof b, "solar_power", solar, 0);
+    n = put(b, n, sizeof b, "gas_flow",    meter && meter_state.gas_today_m3 >= 0   /* gasUsage seen */
+                                           ? nneg(meter_state.gas_now_m3h) : NAN, 3);
+    n = put(b, n, sizeof b, "elec_high",   elec_hi / 1000.0, 3);
+    n = put(b, n, sizeof b, "elec_low",    elec_lo / 1000.0, 3);
+    n = put(b, n, sizeof b, "prod_high",   prod_hi / 1000.0, 3);
+    n = put(b, n, sizeof b, "prod_low",    prod_lo / 1000.0, 3);
+    n = put(b, n, sizeof b, "gas_total",   gas_l / 1000.0, 3);
+    n = put(b, n, sizeof b, "solar_total", solar_q / 1000.0, 3);
+    n = put(b, n, sizeof b, "elec_today",  nneg(energy_elec_today_kwh()), 3);
+    n = put(b, n, sizeof b, "gas_today",   nneg(energy_gas_today_m3()), 3);
+    n = put(b, n, sizeof b, "water_total", water_available() ? pos(water_meter_m3()) : NAN, 3);
+    n = put(b, n, sizeof b, "water_flow",  water_available() ? (double)water_now_lpm() : NAN, 1);
+    if (n < (int)sizeof b - 1) { b[n++] = '}'; b[n] = 0; } else return;   /* never send a cut JSON */
+    pub(ctx, T_ENERGY, b, 1);
+}

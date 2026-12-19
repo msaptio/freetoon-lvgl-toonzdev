@@ -28,6 +28,7 @@
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#include "ha_mqtt_ext.h"   /* custom: extra HA entities */
 
 #define HA_KEEPALIVE_S   45
 #define HA_PUBLISH_S     20          /* republish state at least this often */
@@ -180,6 +181,9 @@ static int mq_sub(int fd, unsigned short pid, const char * topic) {
 }
 static int mq_ping(int fd) { unsigned char p[2] = { 0xc0, 0x00 }; return write(fd, p, 2) == 2 ? 0 : -1; }
 
+/* custom: ha_mqtt_ext.c publishes through this */
+static int ext_pub(void * ctx, const char * t, const char * p, int r) { return mq_pub(*(int *)ctx, t, p, r); }
+
 /* ---- discovery ---------------------------------------------------------- */
 
 static void pub_disc(int fd, const char * comp, const char * obj, const char * cfg) {
@@ -264,6 +268,7 @@ static void publish_state(int fd) {
         t->burner_on ? "ON" : "OFF", t->dhw_on ? "ON" : "OFF",
         t->ot_comm_error ? "ON" : "OFF", preset, action);
     mq_pub(fd, T_STATE, b, 1);
+    ha_ext_state(ext_pub, &fd);                     /* custom */
 }
 
 /* ---- external sensor values ------------------------------------------ */
@@ -434,6 +439,7 @@ static void run_once(void) {
             g_user[0] ? g_user : "(no login)");
     mq_pub(fd, T_AVAIL, "online", 1);
     publish_discovery(fd);
+    ha_ext_discovery(ext_pub, &fd);                 /* custom */
     mq_sub(fd, 1, T_CMD_SETP);
     mq_sub(fd, 2, T_CMD_PRES);
     mq_sub(fd, 3, T_NOTIFY);
