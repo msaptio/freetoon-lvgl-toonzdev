@@ -41,6 +41,96 @@ int ha_ext_enabled(void) {
     return access(p && *p ? p : EXT_FLAG, F_OK) == 0;
 }
 
+/* ---- descriptions and what is shown --------------------------------------
+ * HA has no description field for MQTT entities: each entity gets a
+ * "description" attribute (entity details > Attributes), read from one
+ * retained JSON map on freetoon/toon/descriptions, keyed by unique id.
+ * Plain UTF-8, no '"' or '\\' in the texts. */
+#define T_DESC "freetoon/toon/descriptions"
+static const char * const DESC[][2] = {
+    { "freetoon_power",       "Consommation totale de la maison en ce moment, y compris le solaire autoconsommé." },
+    { "freetoon_grid_power",  "Échange avec le réseau en ce moment : positif = achat, négatif = injection (consommation moins production solaire)." },
+    { "freetoon_solar_power", "Production des panneaux solaires en ce moment." },
+    { "freetoon_gas_flow",    "Débit de gaz en ce moment, mesuré par le capteur du compteur gaz." },
+    { "freetoon_elec_high",   "Index du compteur électrique, tarif jour. Tableau Énergie : consommation du réseau." },
+    { "freetoon_elec_low",    "Index du compteur électrique, tarif nuit. Tableau Énergie : consommation du réseau." },
+    { "freetoon_prod_high",   "Électricité injectée sur le réseau, tarif jour. Tableau Énergie : retour au réseau." },
+    { "freetoon_prod_low",    "Électricité injectée sur le réseau, tarif nuit. Tableau Énergie : retour au réseau." },
+    { "freetoon_gas_total",   "Index du compteur gaz. Tableau Énergie : consommation de gaz." },
+    { "freetoon_solar_total", "Production totale des panneaux solaires (compteur du kit solaire). Tableau Énergie : production solaire." },
+    { "freetoon_elec_today",  "Électricité consommée par la maison depuis minuit, y compris le solaire autoconsommé." },
+    { "freetoon_gas_today",   "Gaz consommé depuis minuit." },
+    { "freetoon_water_total", "Index du compteur d'eau relié au Toon." },
+    { "freetoon_water_flow",  "Débit d'eau en ce moment, mesuré par le compteur d'eau relié au Toon." },
+    { "freetoon_program",     "Activé : le Toon suit le programme de la semaine. Désactivé : mode manuel, la consigne reste fixe." },
+    { "freetoon_preheat",     "Le Toon démarre le chauffage plus tôt pour que la température soit atteinte à l'heure prévue par le programme." },
+    { "freetoon_temp_offset", "Correction ajoutée à la température mesurée par le Toon, si son capteur lit trop haut ou trop bas (de -6 à +6 °C)." },
+    { "freetoon_ch_type",     "Standard : limites par défaut de la chaudière. Manuel : limites réglées ci-dessous." },
+    { "freetoon_ch_max_temp", "Température maximale de l'eau de chauffage demandée à la chaudière (OpenTherm)." },
+    { "freetoon_ch_max_rate", "Vitesse de montée en température retenue par le Toon (°C par heure), utilisée notamment pour calculer le préchauffage. La modifier passe le réglage chauffage en Manuel." },
+    { "freetoon_boiler_flow",   "Température de l'eau qui sort de la chaudière (OpenTherm)." },
+    { "freetoon_boiler_return", "Température de l'eau qui revient à la chaudière (OpenTherm)." },
+    { "freetoon_ch_pressure",   "Pression de l'eau du circuit de chauffage (OpenTherm)." },
+    { "freetoon_ch_setpoint",   "Température d'eau demandée à la chaudière par le Toon (OpenTherm)." },
+    { "freetoon_modulation",    "Puissance du brûleur en pourcentage (OpenTherm)." },
+    { "freetoon_humidity",    "Humidité relative mesurée par le Toon." },
+    { "freetoon_co2",         "CO2 estimé (eCO2) par le capteur de qualité d'air du Toon." },
+    { "freetoon_tvoc",        "Composés organiques volatils mesurés par le capteur de qualité d'air du Toon." },
+    { "freetoon_burner",      "Allumé quand le Toon demande du chauffage à la chaudière." },
+    { "freetoon_dhw",         "Allumé quand la chaudière produit de l'eau chaude sanitaire (OpenTherm)." },
+    { "freetoon_ot_error",    "Erreur signalée par la chaudière (OpenTherm)." },
+    { "freetoon_cpu",         "Charge du processeur du Toon." },
+    { "freetoon_mem",         "Mémoire vive libre sur le Toon. Une baisse continue sur plusieurs jours peut signaler un problème." },
+    { "freetoon_soc_temp",    "Température interne du processeur du Toon." },
+    { "freetoon_uptime",      "Temps écoulé depuis le dernier redémarrage du Toon." },
+    { "freetoon_version",     "Version de FreeToon installée sur le Toon." },
+};
+#define DESC_N ((int)(sizeof(DESC) / sizeof(DESC[0])))
+
+/* The discovery fragment that attaches the description, "" if none. */
+static const char * dattr(const char * obj, char * buf, size_t n) {
+    buf[0] = 0;
+    for (int i = 0; i < DESC_N; i++)
+        if (!strcmp(DESC[i][0], obj)) {
+            snprintf(buf, n, "\"json_attr_t\":\"" T_DESC "\","
+                     "\"json_attr_tpl\":\"{{ {'description': value_json.%s} | tojson }}\",", obj);
+            break;
+        }
+    return buf;
+}
+
+static void desc_publish(ha_ext_pub_fn pub, void * ctx, int on) {
+    if (!on) { pub(ctx, T_DESC, "", 1); return; }
+    char b[6144];
+    int n = snprintf(b, sizeof b, "{");
+    for (int i = 0; i < DESC_N && n < (int)sizeof b; i++)
+        n += snprintf(b + n, sizeof b - n, "%s\"%s\":\"%s\"", i ? "," : "", DESC[i][0], DESC[i][1]);
+    if (n >= (int)sizeof b - 1) { fprintf(stderr, "[ha_ext] descriptions too long\n"); return; }
+    b[n++] = '}'; b[n] = 0;
+    pub(ctx, T_DESC, b, 1);
+}
+
+/* Entities that mean nothing on this Toon are removed from HA (empty
+ * retained config): the OpenTherm-only ones when the boiler is driven
+ * on/off (boiler_type 1, no boiler data at all), the water ones without a
+ * water meter. Published again as soon as that changes. */
+static const char * const OT_ONLY[] = {
+    "freetoon_boiler_flow", "freetoon_boiler_return", "freetoon_ch_pressure",
+    "freetoon_ch_setpoint", "freetoon_modulation", "freetoon_dhw", "freetoon_ot_error",
+    "freetoon_ch_type", "freetoon_ch_max_temp",
+};
+static int vis_key(void) {
+    return (toon_state.boiler_type == 1) * 2 + (water_configured() ? 1 : 0);
+}
+static int g_vis_key = -1;               /* key the last discovery used */
+static int hidden(const char * obj) {
+    if (toon_state.boiler_type == 1)
+        for (unsigned i = 0; i < sizeof OT_ONLY / sizeof OT_ONLY[0]; i++)
+            if (!strcmp(OT_ONLY[i], obj)) return 1;
+    if (!water_configured() && !strncmp(obj, "freetoon_water_", 15)) return 1;
+    return 0;
+}
+
 /* obj (unique id), name (JSON-escaped), JSON field, unit, device_class,
  * state_class, display precision */
 typedef struct {
@@ -112,15 +202,15 @@ static const ext_ctl_t C[] = {
 #define C_N ((int)(sizeof(C) / sizeof(C[0])))
 
 static void settings_discovery(ha_ext_pub_fn pub, void * ctx, int on) {
-    char topic[96], b[900];
+    char topic[96], b[1400], da[200];
     for (int i = 0; i < C_N; i++) {
         snprintf(topic, sizeof topic, "homeassistant/%s/%s/config", C[i].comp, C[i].obj);
-        if (!on) { pub(ctx, topic, "", 1); continue; }
+        if (!on || hidden(C[i].obj)) { pub(ctx, topic, "", 1); continue; }
         snprintf(b, sizeof b,
-            "{\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_SETTINGS "\","
+            "{%s\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_SETTINGS "\","
             "\"val_tpl\":\"{{ value_json.%s }}\",\"cmd_t\":\"" HA_EXT_CMD "%s\",%s"
             "\"avty_t\":\"" T_EXT_AVAIL "\"," EXT_DEV "}",
-            C[i].name, C[i].obj, C[i].field, C[i].cmd, C[i].extra);
+            dattr(C[i].obj, da, sizeof da), C[i].name, C[i].obj, C[i].field, C[i].cmd, C[i].extra);
         pub(ctx, topic, b, 1);
     }
 }
@@ -253,7 +343,7 @@ static const struct { const char * obj, * name, * field, * unit, * dc, * sc; int
 #define D_N ((int)(sizeof(D) / sizeof(D[0])))
 
 static void lot4_discovery(ha_ext_pub_fn pub, void * ctx, int on) {
-    char topic[96], b[900], tpl[200], dc[64];
+    char topic[96], b[1400], tpl[200], dc[64], da[200];
     for (int i = 0; i < D_N; i++) {
         snprintf(topic, sizeof topic, "homeassistant/sensor/%s/config", D[i].obj);
         if (!on) { pub(ctx, topic, "", 1); continue; }
@@ -263,14 +353,16 @@ static void lot4_discovery(ha_ext_pub_fn pub, void * ctx, int on) {
                      D[i].unit, D[i].dc[0] ? "\"dev_cla\":\"" : "", D[i].dc, D[i].dc[0] ? "\"," : "",
                      D[i].sc, D[i].prec);
         snprintf(b, sizeof b,
-            "{\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_DIAG "\","
+            "{%s\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_DIAG "\","
             "\"val_tpl\":\"{{ value_json.%s }}\",%s\"ent_cat\":\"diagnostic\","
             "\"avty_t\":\"" T_EXT_AVAIL "\"," EXT_DEV "}",
-            D[i].name, D[i].obj, D[i].field, extra);
+            dattr(D[i].obj, da, sizeof da), D[i].name, D[i].obj, D[i].field, extra);
         pub(ctx, topic, b, 1);
     }
     if (!on) return;                      /* ha_mqtt.c's own configs return at its next connect */
     for (unsigned i = 0; i < sizeof S_UP / sizeof S_UP[0]; i++) {
+        snprintf(topic, sizeof topic, "homeassistant/sensor/%s/config", S_UP[i][0]);
+        if (hidden(S_UP[i][0])) { pub(ctx, topic, "", 1); continue; }
         if (S_UP[i][5][0])                /* 0 = nothing from the boiler yet -> unknown */
             snprintf(tpl, sizeof tpl, "{%% if value_json.%s|float(0) > 0 %%}{{ value_json.%s }}{%% else %%}None{%% endif %%}",
                      S_UP[i][2], S_UP[i][2]);
@@ -279,20 +371,20 @@ static void lot4_discovery(ha_ext_pub_fn pub, void * ctx, int on) {
         dc[0] = 0;
         if (S_UP[i][4][0]) snprintf(dc, sizeof dc, "\"dev_cla\":\"%s\",", S_UP[i][4]);
         snprintf(b, sizeof b,
-            "{\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_UP_STATE "\","
+            "{%s\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_UP_STATE "\","
             "\"val_tpl\":\"%s\",\"unit_of_meas\":\"%s\",%s"
             "\"stat_cla\":\"measurement\",\"avty_t\":\"" T_EXT_AVAIL "\"," EXT_DEV "}",
-            S_UP[i][1], S_UP[i][0], tpl, S_UP[i][3], dc);
-        snprintf(topic, sizeof topic, "homeassistant/sensor/%s/config", S_UP[i][0]);
+            dattr(S_UP[i][0], da, sizeof da), S_UP[i][1], S_UP[i][0], tpl, S_UP[i][3], dc);
         pub(ctx, topic, b, 1);
     }
     for (unsigned i = 0; i < sizeof B_UP / sizeof B_UP[0]; i++) {
+        snprintf(topic, sizeof topic, "homeassistant/binary_sensor/%s/config", B_UP[i][0]);
+        if (hidden(B_UP[i][0])) { pub(ctx, topic, "", 1); continue; }
         snprintf(b, sizeof b,
-            "{\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_UP_STATE "\","
+            "{%s\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_UP_STATE "\","
             "\"val_tpl\":\"{{ value_json.%s }}\",\"pl_on\":\"ON\",\"pl_off\":\"OFF\","
             "\"dev_cla\":\"%s\",\"avty_t\":\"" T_EXT_AVAIL "\"," EXT_DEV "}",
-            B_UP[i][1], B_UP[i][0], B_UP[i][2], B_UP[i][3]);
-        snprintf(topic, sizeof topic, "homeassistant/binary_sensor/%s/config", B_UP[i][0]);
+            dattr(B_UP[i][0], da, sizeof da), B_UP[i][1], B_UP[i][0], B_UP[i][2], B_UP[i][3]);
         pub(ctx, topic, b, 1);
     }
 }
@@ -356,19 +448,25 @@ static void diag_state(ha_ext_pub_fn pub, void * ctx) {
 
 void ha_ext_discovery(ha_ext_pub_fn pub, void * ctx) {
     int on = ha_ext_enabled();
-    char topic[96], b[768];
+    char topic[96], b[1400], da[200];
+    g_vis_key = vis_key();
+    desc_publish(pub, ctx, on);
     for (int i = 0; i < S_N; i++) {
         snprintf(topic, sizeof topic, "homeassistant/sensor/%s/config", S[i].obj);
-        if (!on) { pub(ctx, topic, "", 1); continue; }    /* removes it from HA */
+        if (!on || hidden(S[i].obj)) { pub(ctx, topic, "", 1); continue; }   /* removes it from HA */
         snprintf(b, sizeof b,
-            "{\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_ENERGY "\","
+            "{%s\"name\":\"%s\",\"uniq_id\":\"%s\",\"stat_t\":\"" T_ENERGY "\","
             "\"val_tpl\":\"{{ value_json.%s }}\",\"unit_of_meas\":\"%s\","
             "\"dev_cla\":\"%s\",\"stat_cla\":\"%s\",\"sug_dsp_prc\":%d,"
             "\"avty_t\":\"" T_EXT_AVAIL "\"," EXT_DEV "}",
-            S[i].name, S[i].obj, S[i].field, S[i].unit, S[i].dev_cla, S[i].stat_cla, S[i].prec);
+            dattr(S[i].obj, da, sizeof da), S[i].name, S[i].obj, S[i].field, S[i].unit,
+            S[i].dev_cla, S[i].stat_cla, S[i].prec);
         pub(ctx, topic, b, 1);
     }
-    fprintf(stderr, "[ha_ext] energy entities %s\n", on ? "published" : "off (removed from HA)");
+    fprintf(stderr, "[ha_ext] entities %s (boiler %s, water meter %s)\n",
+            on ? "published" : "off (removed from HA)",
+            toon_state.boiler_type == 1 ? "on/off: OpenTherm ones removed" : "OpenTherm",
+            water_configured() ? "yes" : "no: water ones removed");
     settings_discovery(pub, ctx, on);
     lot4_discovery(pub, ctx, on);
 }
@@ -535,6 +633,7 @@ static int read_gcu(gcu_t * g) {
 
 void ha_ext_state(ha_ext_pub_fn pub, void * ctx) {
     if (!ha_ext_enabled()) return;
+    if (vis_key() != g_vis_key) ha_ext_discovery(pub, ctx);   /* boiler type / water meter changed */
     int meter = settings.energy_source == 0 && !settings.client_mode;   /* the Toon's own adapter */
     int conn  = energy_connected();
 
