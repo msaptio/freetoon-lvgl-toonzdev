@@ -20,6 +20,7 @@
 #include "rrd_push.h"
 #include "boxtalk.h"
 #include "thermostat.h"
+#include "hist.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -631,6 +632,23 @@ static int read_gcu(gcu_t * g) {
     return 1;
 }
 
+/* The newest hourly history sample of a counter (raw unit), read at most
+ * once a minute; NAN when there is none. */
+enum { H_GAS, H_SOLAR, H_N };
+static const char * const H_SERIES[H_N] = { "gas_quantity", "elec_solar_quantity" };
+static double hist_now(int i) {
+    static double v[H_N] = { NAN, NAN };
+    static long at[H_N];
+    long now = (long)time(NULL);
+    if (now - at[i] >= 60) {
+        double x = NAN;
+        at[i] = now;
+        if (hist_last(H_SERIES[i], "5yrhours", &x, NULL, HIST_LOCAL | HIST_QUICK) == 0 && x > 0) v[i] = x;
+    }
+    return v[i];
+}
+static double fmax_known(double a, double b) { return isnan(a) ? b : isnan(b) ? a : a > b ? a : b; }
+
 void ha_ext_state(ha_ext_pub_fn pub, void * ctx) {
     if (!ha_ext_enabled()) return;
     if (vis_key() != g_vis_key) ha_ext_discovery(pub, ctx);   /* boiler type / water meter changed */
@@ -650,10 +668,16 @@ void ha_ext_state(ha_ext_pub_fn pub, void * ctx) {
     double elec_lo = REG(LG_LT, g.elec_lo, r.elec_low_wh);
     double prod_hi = REG(LG_NT_PRODU, g.prod_hi, r.prod_normal_wh);
     double prod_lo = REG(LG_LT_PRODU, g.prod_lo, r.prod_low_wh);
-    double gas_l   = REG(LG_GAS, g.gas_l, r.gas_l);
-    double solar_q = lg_get(LG_SOLAR_Q, 86400);
-    #undef REG
+    /* gas and solar: their loggers notify rarely (the gas index stayed
+     * frozen for days, solar is unknown after a restart until the panels
+     * produce), and the dataset only refreshes at a restart. The newest
+     * hourly history sample of the same logger (same unit) is taken too:
+     * the higher of the two, mono() keeps it from going back. */
+    double gas_l   = fmax_known(lg_get(LG_GAS, 86400), meter ? hist_now(H_GAS) : NAN);
+    if (isnan(gas_l)) gas_l = pos(g.gas_l) > 0 ? g.gas_l : r.gas_l;
     if (isnan(gas_l) && energy_gas_m3() > 0) gas_l = energy_gas_m3() * 1000.0;
+    double solar_q = fmax_known(lg_get(LG_SOLAR_Q, 86400), meter ? hist_now(H_SOLAR) : NAN);
+    #undef REG
     elec_hi = mono(RG_ELEC_HI, elec_hi);
     elec_lo = mono(RG_ELEC_LO, elec_lo);
     prod_hi = mono(RG_PROD_HI, prod_hi);
