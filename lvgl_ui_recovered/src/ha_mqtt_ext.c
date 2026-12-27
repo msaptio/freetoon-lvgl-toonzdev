@@ -632,7 +632,7 @@ static int read_gcu(gcu_t * g) {
     return 1;
 }
 
-/* The newest hourly history sample of a counter (raw unit), read at most
+/* The newest hourly history reading of a counter (raw unit), read at most
  * once a minute; NAN when there is none. */
 enum { H_GAS, H_SOLAR, H_N };
 static const char * const H_SERIES[H_N] = { "gas_quantity", "elec_solar_quantity" };
@@ -643,7 +643,12 @@ static double hist_now(int i) {
     if (now - at[i] >= 60) {
         double x = NAN;
         at[i] = now;
-        if (hist_last(H_SERIES[i], "5yrhours", &x, NULL, HIST_LOCAL | HIST_QUICK) == 0 && x > 0) v[i] = x;
+        /* not hist_last(): its one sample is the empty future bin of
+         * elec_solar_quantity (futureBins=1); the newest reading of the
+         * last two days instead */
+        double d;
+        if (hist_delta(H_SERIES[i], "5yrhours", now - 2 * 86400L, now, &d, &x,
+                       HIST_LOCAL | HIST_QUICK) > 0 && x > 0) v[i] = x;
     }
     return v[i];
 }
