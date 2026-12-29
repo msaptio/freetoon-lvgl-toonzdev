@@ -25,6 +25,8 @@ void ha_ext_state(ha_ext_pub_fn pub, void * ctx);
 #define HA_EXT_CMD "freetoon/toon/cmd/ext/"
 int ha_ext_cmd(const char * topic, const char * payload);
 
+/* 1 = an ElectricityFlowMeter notify from the solar flow device: not house power */
+int ha_ext_skip_flow(const char * src_uuid);
 void ha_ext_on_notify(const char * src_uuid, const char * xml);
 
 #endif

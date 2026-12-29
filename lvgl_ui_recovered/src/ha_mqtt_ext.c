@@ -13,6 +13,7 @@
  * whatever the screen language: this fork's HA is French. */
 #include "ha_mqtt_ext.h"
 #include "energy.h"
+#include "energy_loggers.h"
 #include "meteradapter.h"
 #include "settings.h"
 #include "http.h"
@@ -509,8 +510,10 @@ static long g_lg_map_at;
 static pthread_mutex_t g_lg_mx = PTHREAD_MUTEX_INITIALIZER;
 
 static void lg_refresh_map(void) {
+    static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;   /* HA thread and BoxTalk thread */
+    pthread_mutex_lock(&mx);
     long now = (long)time(NULL);
-    if (g_lg_map_at && now - g_lg_map_at < 600) return;
+    if (g_lg_map_at && now - g_lg_map_at < 600) { pthread_mutex_unlock(&mx); return; }
     g_lg_map_at = now;
     char line[400];
     int o = 0;
@@ -533,6 +536,29 @@ static void lg_refresh_map(void) {
             o += snprintf(line + o, sizeof line - (size_t)o, " %d=%.8s", i, d[0] ? d : "-");
     }
     fprintf(stderr, "[ha_ext] logger devices:%s\n", line);
+    pthread_mutex_unlock(&mx);
+}
+
+/* An ElectricityFlowMeter notify from the solar flow device (elec_solar_flow
+ * in config_hcb_rrd.xml, e.g. an analog solar kit) is the panels' output,
+ * not the house: upstream boxtalk.c takes any flow as "power now", so the
+ * dim screen showed the solar watts. 1 = skip it. The Toon's own adapter
+ * only; works whether the HA extension is on or not. */
+int ha_ext_skip_flow(const char * src_uuid) {
+    if (!src_uuid || !src_uuid[0] || settings.client_mode ||
+        ENERGY_SOURCE_OF(ENERGY_VAL_POWER) != ENERGY_SRC_ADAPTER) return 0;
+    lg_refresh_map();
+    int skip = 0;
+    pthread_mutex_lock(&g_lg_mx);
+    if (g_lg[LG_SOLAR_F].dev[0] && !strcmp(g_lg[LG_SOLAR_F].dev, src_uuid) &&
+        strcmp(g_lg[LG_HOUSE_F].dev, src_uuid))
+        skip = 1;
+    pthread_mutex_unlock(&g_lg_mx);
+    if (skip) {
+        static int n;
+        if (n < 3 && ++n) fprintf(stderr, "[ha_ext] solar flow notify not taken as house power (%.12s)\n", src_uuid);
+    }
+    return skip;
 }
 
 void ha_ext_on_notify(const char * src_uuid, const char * xml) {

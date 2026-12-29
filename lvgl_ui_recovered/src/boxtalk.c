@@ -600,7 +600,9 @@ static void handle_notify(const char* xml) {
             elem_text_float(xml, "power", &v)) {
             got = 1;
         }
-        if (got) {
+        if (got && ha_ext_skip_flow(src_uuid)) {
+            toon_state.msg_count++;          /* custom: the solar flow is not house power */
+        } else if (got) {
             static int n_flow = 0;
             if (n_flow < 3 && ++n_flow) fprintf(stderr, "[bxt-meter] flow notify: %.1f W (svc='%s' uuid='%s')\n", (double)v, tail, src_uuid);
             meteradapter_on_notify(v);
