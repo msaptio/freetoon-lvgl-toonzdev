@@ -568,7 +568,7 @@ const char * thermo_ring_program_text(int with_stand, uint32_t * col) {
     int day = thermo_dayas_day();
     *col = COL_NOTE;
     if (thermo_holiday_active()) return tr("Vakantie", "Holiday");
-    if (thermo_dayas_running() && day >= 0 && day < 7) return settings.language == LANG_EN ? en[day] : nl[day];
+    if (thermo_dayas_running() && day >= 0 && day < 7) return tr(nl[day], en[day]);   /* custom: FR too */
     if (!thermo_schedule_on()) return tr("Handmatig", "Manual");
     *col = COL_PROG;
     return with_stand ? program_label() : tr("Programma", "Programme");

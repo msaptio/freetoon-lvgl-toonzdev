@@ -102,7 +102,7 @@ static void stand(int i, int x, int y, int w, int h, int temps) {
     lv_obj_set_style_text_color(g_bolt[i], lv_color_hex(THERMO_BOOST), 0);
     lv_obj_align(g_bolt[i], LV_ALIGN_LEFT_MID, bar ? 7 : 6, 0);
     lv_obj_add_flag(g_bolt[i], LV_OBJ_FLAG_HIDDEN);
-    g_name[i] = label(b, f, settings.language == LANG_EN ? en[i] : nl[i]);
+    g_name[i] = label(b, f, tr(nl[i], en[i]));   /* custom: FR too */
     if (bar) lv_obj_align(g_name[i], LV_ALIGN_LEFT_MID, lead, 0); else lv_obj_center(g_name[i]);
     if (temps) {
         g_temp[i] = label(b, f, "");

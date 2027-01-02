@@ -108,7 +108,7 @@ static void do_tick(void) {
     }
     s_frames = 0;
     s_slow_tick = (s_slow_tick + 1) % SLOW_TICKS;
-    sysinfo_strip(text, sizeof text, settings.dev_cpu, settings.dev_mem, settings.dev_fps, settings.language != LANG_EN, &s_data);
+    sysinfo_strip(text, sizeof text, settings.dev_cpu, settings.dev_mem, settings.dev_fps, settings.language == LANG_NL, &s_data);   /* custom: FR in English */
     if (!s_lbl) return;
     const char * old = lv_label_get_text(s_lbl);
     if (!old || strcmp(old, text) != 0) { lv_label_set_text(s_lbl, text); s_own_frame = 1; }

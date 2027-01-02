@@ -1015,7 +1015,8 @@ void settings_weather_sim_tab(int i) { ui_tabs_select(&g_wxw_tabs, i); }
 static void wx_page_show(lv_obj_t * pg, int W) {
     static const char * const radar_names[3] = { "Stil", "Beweegt", "Bij regen" };
     static const char * const radar_names_en[3] = { "Still", "Moving", "In rain" };
-    const char * const * rn = settings.language == LANG_EN ? radar_names_en : radar_names;
+    const char * rn[3];                             /* custom: FR too */
+    for (int i = 0; i < 3; i++) rn[i] = tr(radar_names[i], radar_names_en[i]);
     ui_form_t f = ui_form_begin(pg, 0, 0, W);
     ui_form_cols(&f, 2);
     ui_form_t g1 = ui_form_group_begin(&f, 1, tr("DIMSCHERM", "DIM SCREEN"));

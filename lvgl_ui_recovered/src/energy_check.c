@@ -292,7 +292,7 @@ static void found_set(void) {
     char day[24] = "";
     if (gas || elec) {
         time_t t = (time_t)ts; struct tm tm; localtime_r(&t, &tm);
-        snprintf(day, sizeof day, "%d %s", tm.tm_mday, (settings.language == LANG_EN ? mon_en : mon_nl)[tm.tm_mon]);
+        snprintf(day, sizeof day, "%d %s", tm.tm_mday, settings.language == LANG_FR ? i18n_month_short(tm.tm_mon) : (settings.language == LANG_EN ? mon_en : mon_nl)[tm.tm_mon]);
         snprintf(g_found_line, sizeof g_found_line, gas ? tr("De gasgrafiek springt op %s.", "The gas chart jumps on %s.")
                                                         : tr("De stroomgrafiek springt op %s.", "The electricity chart jumps on %s."), day);
     } else

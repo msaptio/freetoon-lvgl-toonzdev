@@ -200,7 +200,9 @@ void snight_message(const nu_state_t * s, char * out, size_t n) {
     }
     int y, m, d;
     dd_date(s->since, &y, &m, &d);
-    if (settings.language == LANG_EN)
+    if (settings.language == LANG_FR)               /* custom */
+        snprintf(out, n, "La nuit, votre maison consomme %d W de plus que la normale, depuis le %d %s. Un appareil est-il allumé ?", w, d, i18n_month_long(m - 1));
+    else if (settings.language == LANG_EN)
         snprintf(out, n, "At night your house uses %d W more than normal, since %d %s. Is something switched on?", w, d, i18n_month_long(m - 1));
     else
         snprintf(out, n, "Je huis gebruikt 's nachts %d W meer dan normaal, sinds %d %s. Staat er iets aan?", w, d, i18n_month_long(m - 1));

@@ -24,7 +24,10 @@ void month_note_text(int year, int month, const char * ip, char * out, size_t n)
     const char * name = i18n_month_long(month - 1);
     snprintf(m, sizeof m, "http://%s:10081/maand", host);
     if (month == 12) snprintf(j, sizeof j, "http://%s:10081/jaar", host);
-    if (settings.language == LANG_EN) {
+    if (settings.language == LANG_FR) {             /* custom */
+        if (j[0]) snprintf(out, n, "Votre rapport mensuel de %s et votre rapport annuel %d sont prêts. Touchez ici pour les codes QR, ou ouvrez %s ou %s dans un navigateur.", name, year, m, j);
+        else      snprintf(out, n, "Votre rapport mensuel de %s est prêt. Touchez ici pour le code QR, ou ouvrez %s dans un navigateur.", name, m);
+    } else if (settings.language == LANG_EN) {
         if (j[0]) snprintf(out, n, "Your monthly report of %s and your yearly report of %d are ready. Tap here for the QR codes, or open %s or %s in a browser.", name, year, m, j);
         else      snprintf(out, n, "Your monthly report of %s is ready. Tap here for the QR code, or open %s in a browser.", name, m);
     } else {

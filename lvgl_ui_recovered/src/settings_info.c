@@ -172,7 +172,7 @@ static void info_refresh(void) {
     long up = sysinfo_parse_uptime((read_text("/proc/uptime", t, sizeof t), t));
     if (up >= 0) {
         fmt_when(time(NULL) - up, a, sizeof a);
-        sysinfo_fmt_duration(up, settings.language != LANG_EN, b, sizeof b);
+        sysinfo_fmt_duration(up, settings.language == LANG_NL, b, sizeof b);   /* custom: FR says h */
         snprintf(t, sizeof t, "%s (%s)", a, b);
     } else snprintf(t, sizeof t, "-");
     set_value(W_info.since, t);

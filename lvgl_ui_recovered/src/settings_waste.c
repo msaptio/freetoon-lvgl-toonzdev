@@ -83,7 +83,7 @@ static void status_refresh(void) {
     } else if (st->last_result == 2) {
         ui_page_status_set(w_status, tr("Ophalen mislukt - controleer de gegevens", "Fetch failed - check the details"), UI_BAD, 0);
     } else if (st->last_result == 1) {
-        upd_fmt_when(st->last_ok_epoch, (long)time(NULL), settings.language == LANG_NL, when, sizeof when);
+        upd_fmt_when(st->last_ok_epoch, (long)time(NULL), settings.language == LANG_NL ? 1 : settings.language == LANG_FR ? 2 : 0, when, sizeof when);
         snprintf(buf, sizeof buf, tr("Bijgewerkt %s", "Updated %s"), when);
         ui_page_status_set(w_status, buf, THEME_TEXT_DIM, 0);
     } else {
@@ -573,7 +573,8 @@ static void note_refresh(void) {
     else {
         int d = settings.dim_waste_lead_days;
         int start = ((1 - d) % 7 + 7) % 7;                          /* a pickup on Tuesday (index 1) */
-        const char * const * dn = settings.language == LANG_NL ? nl : en;
+        static const char * fr[7] = { "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche" };   /* custom */
+        const char * const * dn = settings.language == LANG_NL ? nl : settings.language == LANG_FR ? fr : en;
         snprintf(b, sizeof b, tr("Zichtbaar van %s %02d:00 tot %s %02d:00, voor een ophaaldag op %s.",
                                  "Shown from %s %02d:00 until %s %02d:00, for a pickup on %s."), dn[start], h, dn[1], h, dn[1]);
     }

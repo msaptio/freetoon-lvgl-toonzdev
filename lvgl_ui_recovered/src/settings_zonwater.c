@@ -514,7 +514,7 @@ static void water_rebuild(void) {
     static const char * cn[2][2] = { { "Meterstand", "Meter reading" }, { "Verbruik vandaag", "Use today" } };
     for (int i = 0; i < 2; i++) {
         int cx = PAD + i * (cw + 10);
-        cell_make(&g_wcell[i], card, cx, 80, cw, 66, settings.language == LANG_EN ? cn[i][1] : cn[i][0], NULL, on_wcell, (void *)(intptr_t)i);
+        cell_make(&g_wcell[i], card, cx, 80, cw, 66, tr(cn[i][0], cn[i][1]) /* custom: FR too */, NULL, on_wcell, (void *)(intptr_t)i);
         lv_obj_set_style_text_font(g_wcell[i].val, SF(18), 0);
         lv_obj_set_width(g_wcell[i].name, SX(cw - 20 - 200 - 8));
         lv_obj_set_width(g_wcell[i].val, SX(cw - 20 - 200 - 8));
@@ -532,7 +532,7 @@ static void water_rebuild(void) {
     char s[32];
     fmt_m3(s, sizeof s, 99999.999);                  /* the widest value: room for the columns */
     for (int i = 0; i < 3; i++) {
-        const char * w = settings.language == LANG_EN ? en[i] : nl[i];
+        const char * w = tr(nl[i], en[i]);   /* custom: FR too */
         label(card, x, sy + 2, 0, w, THEME_TEXT_DIM, 14);
         int vw = text_w(i == 0 ? "99.999,999" : i == 1 ? "+0,000" : s, 18);
         g_wsum[i] = label(card, x, sy + 24, vw + 4, "", THEME_TEXT_HI, 18);

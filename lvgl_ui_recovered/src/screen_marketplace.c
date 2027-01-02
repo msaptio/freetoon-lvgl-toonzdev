@@ -1254,7 +1254,7 @@ static void status_refresh(void) {
         ui_page_status_set(s_status, tr("Ophalen mislukt, oude lijst", "Fetch failed, old list"), UI_BAD, 0);
     } else if (s_fetch_result == 1) {
         char when[48], buf[80];
-        upd_fmt_when(s_fetch_ok_epoch, (long)time(NULL), settings.language == LANG_NL, when, sizeof when);
+        upd_fmt_when(s_fetch_ok_epoch, (long)time(NULL), settings.language == LANG_NL ? 1 : settings.language == LANG_FR ? 2 : 0, when, sizeof when);
         snprintf(buf, sizeof buf, tr("Bijgewerkt %s", "Updated %s"), when);
         ui_page_status_set(s_status, buf, THEME_TEXT_DIM, 0);
     } else {
