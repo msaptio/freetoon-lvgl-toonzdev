@@ -314,7 +314,7 @@ static void cell_make(lv_obj_t * card, int m, int v, int x, int y, int w, int h)
         lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
         c->dash[i] = l;
     }
-    const char * nm = settings.language == LANG_EN ? en[v] : nl[v];
+    const char * nm = tr(nl[v], en[v]);   /* custom: FR too */
     const char * tg = tr("in gebruik", "in use");
     int small = h < 58, nf = small ? 12 : 14, tw = text_w(tg, 12), fits = text_w(nm, nf) + tw + 30 <= w;   /* small: next to buttons */
     c->name = label(c->box, 10, 6, (fits ? w - tw - 30 : w - 16), nm, THEME_TEXT_DIM, nf);

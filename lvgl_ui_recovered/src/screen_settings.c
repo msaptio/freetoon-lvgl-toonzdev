@@ -819,7 +819,7 @@ static const char * group_name(int g) {
     case SG_HEATING: return tr("Thermostaat\n& energie", "Thermostat\n& energy");   /* two lines, the break before "&" */
     case SG_DISPLAY: return tr("Weergave", "Appearance");
     case SG_APPS:    return "Apps";
-    case SG_SMART:   return "Smart home";
+    case SG_SMART:   return tr("Smart home", "Smart home");   /* custom: FR too */
     default:         return tr("Systeem", "System");
     }
 }

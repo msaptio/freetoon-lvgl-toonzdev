@@ -248,12 +248,12 @@ lv_obj_t * screen_boiler_create(void) {
         int x = 24 + (i % 3) * 256, y = 164 + (i / 3) * 140;
         tile[i] = card(scr_root, x, y, 240, 128, i < 4 ? THEME_CARD_BG : THEME_ROW_BG);
         lv_obj_t * l = label(tile[i], SF(14), THEME_TEXT_DIM);
-        lv_label_set_text(l, settings.language == LANG_EN ? en[i] : nl[i]);
+        lv_label_set_text(l, tr(nl[i], en[i]));          /* custom: FR too */
         lv_obj_align(l, LV_ALIGN_TOP_LEFT, MX(16), MY(10));
         tile_val[i] = label(tile[i], SF(36), vcol[i] ? vcol[i] : THEME_TEXT_HI);
         lv_obj_align(tile_val[i], LV_ALIGN_LEFT_MID, MX(16), 0);
         tile_sub[i] = label(tile[i], SF(12), THEME_TEXT_DIM);
-        lv_label_set_text(tile_sub[i], settings.language == LANG_EN ? sen[i] : snl[i]);
+        lv_label_set_text(tile_sub[i], snl[i][0] ? tr(snl[i], sen[i]) : "");   /* custom: FR too */
         lv_label_set_long_mode(tile_sub[i], LV_LABEL_LONG_DOT);
         lv_obj_set_width(tile_sub[i], MX(212));
         lv_obj_align(tile_sub[i], LV_ALIGN_BOTTOM_LEFT, MX(16), -MY(10));

@@ -60,7 +60,7 @@ static int        wk_day = -1, wk_minute = -1;
 static const char * preset_name(int i) {
     static const char * nl[4] = { "Comfort", "Thuis", "Slapen", "Weg" };
     static const char * en[4] = { "Comfort", "Home", "Sleep", "Away" };
-    return settings.language == LANG_EN ? en[i] : nl[i];
+    return tr(nl[i], en[i]);                  /* custom: FR too */
 }
 
 /* ---------------------------------------------------------------- taps (through the PIN gate) */
@@ -792,7 +792,7 @@ lv_obj_t * screen_thermostat_create(void) {
     static const char * mode_en[2] = { "Programme", "Manual" };
     for (int i = 0; i < 2; i++) {
         btn_mode[i] = flat_btn(scr_root, 474 + i * 149, 74, 141, 42, TH_IDLE, on_program_tap, i == 0 ? -2 : -1);   /* the right one ends where the rows end (x 764) */
-        btn_text(btn_mode[i], settings.language == LANG_EN ? mode_en[i] : mode_nl[i], THEME_TEXT_HI);
+        btn_text(btn_mode[i], tr(mode_nl[i], mode_en[i]) /* custom: FR too */, THEME_TEXT_HI);
     }
     for (int i = 0; i < 4; i++) {
         int y = 124 + i * 56;
